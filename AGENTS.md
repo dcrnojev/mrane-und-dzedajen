@@ -32,6 +32,8 @@ for the layout and commands; this file holds the rules.
 
 - Models are glTF Binary (`.glb`) exported from Blender into the game's `assets/`; the `.blend` lives in `assets-src/`.
   Import an asset in code to get its URL (`import robotUrl from "../assets/robot.glb";`) instead of hardcoding a path.
+- Source formats (`.blend`, `.psd`, `.wav` and the rest listed in `.gitattributes`) go through Git LFS. Never add a
+  format the games load at runtime to LFS: the Pages build checks out without LFS and would ship pointer files.
 - Keep committed assets small: compress large models (see README) and prefer `.webp`/`.ogg` over `.png`/`.wav` for
   textures and sound. Large binaries bloat the repo for everyone, forever.
 - **Every third-party asset gets a line in the game's `CREDITS.md`** (file, author, source URL, license). Only use

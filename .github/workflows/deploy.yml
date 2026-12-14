@@ -1,0 +1,53 @@
+# Summary:
+#   1. Runs on every push to main, or by hand from the Actions tab.
+#   2. Installs dependencies with npm ci.
+#   3. Runs npm run build, which type-checks and builds the menu and every game into dist/.
+#   4. Uploads dist/ and publishes it to GitHub Pages.
+#
+# Notes:
+#   - Needs Settings > Pages > Source set to "GitHub Actions" once, before the first run.
+#   - Checkout skips Git LFS on purpose: only source files (.blend and similar) live in LFS and the build never reads
+#     them, so deploys spend none of the LFS bandwidth quota. A runtime asset type added to LFS would break the build.
+#   - The site is served from /<repo>/; vite.config.ts uses a relative base, so no path setting is needed here.
+#   - Only the newest deploy runs; a push during a deploy cancels the older one.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

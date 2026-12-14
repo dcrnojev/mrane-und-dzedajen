@@ -5,7 +5,7 @@ A collection of small browser games made by friends. One menu page links to ever
 
 ## Quick start
 
-Needs Node 22.18 or newer.
+Needs Node 22.18 or newer and Git LFS (bundled with Git for Windows; run `git lfs install` once per machine).
 
 ```sh
 npm install
@@ -35,12 +35,19 @@ The new game appears in the menu on reload. Edit `games/space-race/src/main.ts` 
 - **`templates/game/` is what every new game starts from.** It is type-checked with the rest of the repo, so it never
   rots. Improve the template when every future game should get the improvement.
 
+## Hosting
+
+Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`), so the newest
+version of every game is always playable at the repo's Pages link.
+
 ## Models from Blender
 
 - Keep the `.blend` source in the game's `assets-src/` and export to `assets/` as **glTF Binary (`.glb`)**, with
   "Apply Modifiers" on, +Y up, and 1 Blender unit = 1 metre.
 - Import the file in code to get its URL: `import robotUrl from "../assets/robot.glb";`, then load it with three's
   `GLTFLoader`. Vite fingerprints the file name so browsers never cache a stale model.
+- Source files (`.blend`, `.psd`, `.wav` and similar, listed in `.gitattributes`) are stored in Git LFS; exported
+  runtime files (`.glb`, `.webp`, `.ogg`) stay in plain Git.
 - Big models: compress with [glTF Transform](https://gltf-transform.dev/) and register `MeshoptDecoder` on the loader:
   `npx @gltf-transform/cli optimize in.glb out.glb --compress meshopt`.
 
