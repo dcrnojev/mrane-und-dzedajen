@@ -1,0 +1,183 @@
+.kk-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  pointer-events: none;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 45%),
+    0 0 12px rgb(0 0 0 / 35%);
+}
+
+.kk-lap {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 40%);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kk-position {
+  position: absolute;
+  bottom: 3.5rem;
+  left: 1rem;
+  font-size: 4.5rem;
+  font-style: italic;
+  line-height: 1;
+}
+
+.kk-position small {
+  font-size: 1.5rem;
+}
+
+.kk-item {
+  position: absolute;
+  right: 1rem;
+  bottom: 3.5rem;
+  padding: 0.6rem 1rem;
+  border: 3px solid #fff;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 40%);
+  font-size: 1.3rem;
+  visibility: hidden;
+}
+
+.kk-item::after {
+  content: " (Space)";
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.kk-minimap {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 170px;
+  height: 170px;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 25%);
+}
+
+.kk-countdown {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  translate: -50% -50%;
+  font-size: clamp(4rem, 18vw, 10rem);
+  font-style: italic;
+  color: #ffd21f;
+  visibility: hidden;
+}
+
+.kk-prompt {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 0.8rem 1.4rem;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 45%);
+  font-size: clamp(1.3rem, 5vw, 2.2rem);
+  font-style: italic;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.kk-muted {
+  position: absolute;
+  top: 3.5rem;
+  left: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.kk-results {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(26rem, calc(100vw - 2rem));
+  translate: -50% -50%;
+  padding: 1.25rem 1.5rem;
+  border-radius: 1rem;
+  background: rgb(20 18 28 / 88%);
+  text-shadow: none;
+  pointer-events: auto;
+  visibility: hidden;
+}
+
+.kk-results h2 {
+  margin: 0 0 0.75rem;
+  color: #ffd21f;
+  font-size: 1.8rem;
+  font-style: italic;
+}
+
+.kk-results ol {
+  margin: 0 0 1rem;
+  padding-left: 1.5rem;
+}
+
+.kk-results li {
+  padding: 0.2rem 0;
+  font-weight: 600;
+}
+
+.kk-results li.kk-you {
+  color: #ffd21f;
+}
+
+.kk-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  vertical-align: -0.05rem;
+}
+
+.kk-time {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.kk-again {
+  width: 100%;
+  padding: 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #ff5a36;
+  color: #fff;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.kk-again:hover,
+.kk-again:focus-visible {
+  background: #ff7a5c;
+}
+
+.kk-visible {
+  visibility: visible;
+}
+
+@media (max-width: 600px) {
+  .kk-minimap {
+    top: 3.25rem;
+    width: 120px;
+    height: 120px;
+  }
+
+  .kk-position {
+    font-size: 3rem;
+  }
+}
