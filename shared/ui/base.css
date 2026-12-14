@@ -1,0 +1,51 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+canvas {
+  display: block;
+}
+
+.hud-menu-link,
+.hud-hint {
+  position: fixed;
+  z-index: 10;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.hud-menu-link {
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+.hud-menu-link:hover,
+.hud-menu-link:focus-visible {
+  background: rgb(0 0 0 / 80%);
+}
+
+.hud-hint {
+  bottom: 0.75rem;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+}

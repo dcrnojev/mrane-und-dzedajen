@@ -1,0 +1,47 @@
+import { PerspectiveCamera, Scene, Timer, WebGLRenderer } from "three";
+
+export interface Stage {
+  camera: PerspectiveCamera;
+  renderer: WebGLRenderer;
+  scene: Scene;
+  /** Calls `onFrame` before every render. `deltaSeconds` is capped so a backgrounded tab does not jump on return. */
+  start(onFrame: (deltaSeconds: number) => void): void;
+}
+
+const maxDeltaSeconds = 0.1;
+
+/** A full-window three.js renderer, scene and camera that follow the container's size. */
+export function createStage(container: HTMLElement = document.body): Stage {
+  const renderer = new WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(60, 1, 0.1, 1000);
+
+  const resize = () => {
+    const { clientWidth, clientHeight } = container;
+    renderer.setSize(clientWidth, clientHeight);
+    camera.aspect = clientWidth / clientHeight;
+    camera.updateProjectionMatrix();
+  };
+
+  resize();
+  new ResizeObserver(resize).observe(container);
+
+  return {
+    camera,
+    renderer,
+    scene,
+    start(onFrame) {
+      const timer = new Timer();
+      timer.connect(document);
+
+      renderer.setAnimationLoop((timestamp) => {
+        timer.update(timestamp);
+        onFrame(Math.min(timer.getDelta(), maxDeltaSeconds));
+        renderer.render(scene, camera);
+      });
+    },
+  };
+}

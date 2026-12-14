@@ -1,0 +1,31 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Blender autosaves and backups (the .blend itself is committed)
+*.blend1
+*.blend2
+*.blend@
+
+# Tool output
+.playwright-mcp/
+coverage/

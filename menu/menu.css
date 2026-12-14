@@ -1,0 +1,95 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #f4f1ea;
+  --card: #ffffff;
+  --card-hover: #fff7ec;
+  --text: #1d1b18;
+  --muted: #5c574f;
+  --border: #ddd6c9;
+  --accent: #c9622b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16151a;
+    --card: #222129;
+    --card-hover: #2b2933;
+    --text: #f1eee8;
+    --muted: #b3ada3;
+    --border: #3a3842;
+    --accent: #f08a4b;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}
+
+.menu {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+}
+
+.menu-title {
+  margin: 0 0 2rem;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  letter-spacing: -0.02em;
+}
+
+.menu-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-card {
+  display: block;
+  height: 100%;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+
+.menu-card:hover,
+.menu-card:focus-visible {
+  border-color: var(--accent);
+  background: var(--card-hover);
+}
+
+.menu-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.menu-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.menu-card .menu-card-authors {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.menu-empty {
+  color: var(--muted);
+}
