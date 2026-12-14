@@ -4,7 +4,7 @@ export interface Stage {
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
   scene: Scene;
-  /** Calls `onFrame` before every render. `deltaSeconds` is capped so a backgrounded tab does not jump on return. */
+  /** Calls `onFrame` before every render. `deltaSeconds` is never negative and is capped so a backgrounded tab does not jump on return. */
   start(onFrame: (deltaSeconds: number) => void): void;
 }
 
@@ -39,7 +39,8 @@ export function createStage(container: HTMLElement = document.body): Stage {
 
       renderer.setAnimationLoop((timestamp) => {
         timer.update(timestamp);
-        onFrame(Math.min(timer.getDelta(), maxDeltaSeconds));
+        // The first frame's timestamp can predate the timer's creation, which makes its delta negative.
+        onFrame(Math.min(Math.max(timer.getDelta(), 0), maxDeltaSeconds));
         renderer.render(scene, camera);
       });
     },
