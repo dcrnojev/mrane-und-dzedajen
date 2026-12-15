@@ -1,47 +1,29 @@
 import {
   BoxGeometry,
   BufferGeometry,
-  CanvasTexture,
   CatmullRomCurve3,
+  ClampToEdgeWrapping,
+  Color,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
   RepeatWrapping,
-  SRGBColorSpace,
   Vector3,
+  type CanvasTexture,
 } from "three";
+import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
+import { seededRandom } from "./seededRandom";
+import type { TrackDefinition, TrackTheme } from "./tracks";
 
 export const trackHalfWidth = 9;
 /** How far past the road edge the tyre walls stand. */
 export const wallDistance = 8;
 
 const sampleCount = 1000;
-
-const controlPoints: readonly [number, number][] = [
-  [-100, 60],
-  [0, 75],
-  [100, 60],
-  [155, 20],
-  [145, -45],
-  [95, -65],
-  [55, -25],
-  [10, -55],
-  [-40, -95],
-  [-115, -85],
-  [-160, -30],
-  [-155, 30],
-];
-
-/** Positions along the lap, as a fraction from the start line. */
-const boostPadSpots = [
-  { at: 0.06, lateral: 0 },
-  { at: 0.43, lateral: -4 },
-  { at: 0.78, lateral: 4 },
-];
-const rampSpots = [0.2, 0.66];
-const itemRowSpots = [0.12, 0.33, 0.55, 0.88];
+/** Length of road one tile of the asphalt texture covers. */
+const roadTileLength = 12;
 
 export interface TrackSample {
   forward: Vector3;
@@ -57,17 +39,19 @@ export interface BoostPad {
 
 export interface Track {
   boostPads: BoostPad[];
+  hazardIndexes: number[];
   itemRowIndexes: number[];
   length: number;
   rampIndexes: number[];
   sampleCount: number;
   samples: TrackSample[];
   samplesPerUnit: number;
+  theme: TrackTheme;
 }
 
-export function buildTrack(): Track {
+export function buildTrack(definition: TrackDefinition): Track {
   const curve = new CatmullRomCurve3(
-    controlPoints.map(([x, z]) => new Vector3(x, 0, z)),
+    definition.controlPoints.map(([x, z]) => new Vector3(x, 0, z)),
     true,
     "centripetal",
   );
@@ -87,16 +71,18 @@ export function buildTrack(): Track {
     Math.round(fraction * sampleCount) % sampleCount;
 
   return {
-    boostPads: boostPadSpots.map((spot) => ({
+    boostPads: definition.boostPadSpots.map((spot) => ({
       index: toIndex(spot.at),
       lateral: spot.lateral,
     })),
-    itemRowIndexes: itemRowSpots.map(toIndex),
+    hazardIndexes: definition.hazardSpots.map(toIndex),
+    itemRowIndexes: definition.itemRowSpots.map(toIndex),
     length,
-    rampIndexes: rampSpots.map(toIndex),
+    rampIndexes: definition.rampSpots.map(toIndex),
     sampleCount,
     samples,
     samplesPerUnit: sampleCount / length,
+    theme: definition.theme,
   };
 }
 
@@ -167,13 +153,20 @@ export interface TrackMeshes {
 
 export function createTrackMeshes(track: Track): TrackMeshes {
   const group = new Group();
+  const { theme } = track;
 
+  const asphalt = asphaltTexture(theme);
   const road = new Mesh(
     ribbonGeometry(track, -trackHalfWidth, trackHalfWidth, 0.02),
-    new MeshStandardMaterial({ color: "#4a4a52", roughness: 0.9 }),
+    new MeshStandardMaterial({ map: asphalt, roughness: 0.9 }),
   );
   road.receiveShadow = true;
   group.add(road);
+
+  const kerbColors = [
+    new Color(theme.kerbColors[0]),
+    new Color(theme.kerbColors[1]),
+  ] as const;
 
   for (const side of [-1, 1]) {
     const inner = side * trackHalfWidth;
@@ -184,7 +177,7 @@ export function createTrackMeshes(track: Track): TrackMeshes {
         Math.min(inner, outer),
         Math.max(inner, outer),
         0.04,
-        true,
+        kerbColors,
       ),
       new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
     );
@@ -241,34 +234,47 @@ export function createTrackMeshes(track: Track): TrackMeshes {
   };
 }
 
+/**
+ * A flat strip following the centre line between two lateral offsets. Its UVs run 0 to 1 across the strip and one
+ * texture tile per `roadTileLength` along it. With `stripeColors` its vertices alternate between the two colours.
+ */
 function ribbonGeometry(
   track: Track,
   fromLateral: number,
   toLateral: number,
   height: number,
-  striped = false,
+  stripeColors?: readonly [Color, Color],
 ): BufferGeometry {
   const positions: number[] = [];
+  const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
   const stripeLength = 3;
+  const tilesPerLap = Math.max(1, Math.round(track.length / roadTileLength));
 
   for (let index = 0; index <= track.sampleCount; index++) {
-    const sample = track.samples[index % track.sampleCount]!;
+    const sample = sampleAt(track, index);
+    const along = (index / track.sampleCount) * tilesPerLap;
 
-    for (const lateral of [fromLateral, toLateral]) {
+    for (const [u, lateral] of [
+      [0, fromLateral],
+      [1, toLateral],
+    ] as const) {
       positions.push(
         sample.point.x + sample.right.x * lateral,
         height,
         sample.point.z + sample.right.z * lateral,
       );
+      uvs.push(u, along);
     }
 
-    const isRed =
-      Math.floor(index / track.samplesPerUnit / stripeLength) % 2 === 0;
-    const [r, g, b] =
-      striped && isRed ? [0.85, 0.12, 0.12] : [0.95, 0.95, 0.95];
-    colors.push(r, g, b, r, g, b);
+    if (stripeColors) {
+      const stripe =
+        stripeColors[
+          Math.floor(index / track.samplesPerUnit / stripeLength) % 2
+        ] ?? stripeColors[0];
+      colors.push(stripe.r, stripe.g, stripe.b, stripe.r, stripe.g, stripe.b);
+    }
 
     if (index < track.sampleCount) {
       const a = index * 2;
@@ -278,10 +284,46 @@ function ribbonGeometry(
 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+
+  if (stripeColors)
+    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** One tile of road: the full width across, `roadTileLength` along, with edge lines and two centre dashes. */
+function asphaltTexture(theme: TrackTheme): CanvasTexture {
+  const pixelsPerUnitAcross = 512 / (trackHalfWidth * 2);
+  const pixelsPerUnitAlong = 512 / roadTileLength;
+
+  const texture = canvasTexture(512, 512, (context) => {
+    paintSpeckledSurface(context, theme.road, 9000, 5, seededRandom(3));
+    context.fillStyle = theme.roadLineColor;
+
+    for (const edge of [0.5, trackHalfWidth * 2 - 0.85]) {
+      context.fillRect(
+        edge * pixelsPerUnitAcross,
+        0,
+        0.35 * pixelsPerUnitAcross,
+        512,
+      );
+    }
+
+    const dashWidth = 0.3 * pixelsPerUnitAcross;
+    const dashLength = 3 * pixelsPerUnitAlong;
+
+    for (const dashStart of [0, 256]) {
+      context.fillRect(256 - dashWidth / 2, dashStart, dashWidth, dashLength);
+    }
+  });
+
+  texture.wrapS = ClampToEdgeWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  return texture;
 }
 
 function placeFlat(
@@ -301,21 +343,16 @@ function placeFlat(
 }
 
 function startLine(track: Track): Mesh {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 32;
-  const context = canvas.getContext("2d")!;
-  const cell = 16;
+  const texture = canvasTexture(256, 32, (context) => {
+    const cell = 16;
 
-  for (let x = 0; x < canvas.width / cell; x++) {
-    for (let y = 0; y < canvas.height / cell; y++) {
-      context.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#111111";
-      context.fillRect(x * cell, y * cell, cell, cell);
+    for (let x = 0; x < 256 / cell; x++) {
+      for (let y = 0; y < 32 / cell; y++) {
+        context.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#111111";
+        context.fillRect(x * cell, y * cell, cell, cell);
+      }
     }
-  }
-
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
+  });
 
   const mesh = new Mesh(
     new PlaneGeometry(trackHalfWidth * 2, 2.25),
@@ -327,32 +364,28 @@ function startLine(track: Track): Mesh {
 }
 
 function arrowTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#ffcc33";
-  context.beginPath();
-  context.moveTo(32, 6);
-  context.lineTo(58, 34);
-  context.lineTo(44, 34);
-  context.lineTo(32, 22);
-  context.lineTo(20, 34);
-  context.lineTo(6, 34);
-  context.closePath();
-  context.fill();
-  context.beginPath();
-  context.moveTo(32, 34);
-  context.lineTo(58, 62);
-  context.lineTo(44, 62);
-  context.lineTo(32, 50);
-  context.lineTo(20, 62);
-  context.lineTo(6, 62);
-  context.closePath();
-  context.fill();
+  const texture = canvasTexture(64, 64, (context) => {
+    context.fillStyle = "#ffcc33";
+    context.beginPath();
+    context.moveTo(32, 6);
+    context.lineTo(58, 34);
+    context.lineTo(44, 34);
+    context.lineTo(32, 22);
+    context.lineTo(20, 34);
+    context.lineTo(6, 34);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(32, 34);
+    context.lineTo(58, 62);
+    context.lineTo(44, 62);
+    context.lineTo(32, 50);
+    context.lineTo(20, 62);
+    context.lineTo(6, 62);
+    context.closePath();
+    context.fill();
+  });
 
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
   texture.repeat.set(1, 2);
@@ -360,26 +393,22 @@ function arrowTexture(): CanvasTexture {
 }
 
 function stripeTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#ffd21f";
-  context.fillRect(0, 0, 128, 128);
-  context.fillStyle = "#1a1a1a";
+  const texture = canvasTexture(128, 128, (context) => {
+    context.fillStyle = "#ffd21f";
+    context.fillRect(0, 0, 128, 128);
+    context.fillStyle = "#1a1a1a";
 
-  for (let offset = -128; offset < 256; offset += 32) {
-    context.beginPath();
-    context.moveTo(offset, 0);
-    context.lineTo(offset + 16, 0);
-    context.lineTo(offset + 16 + 128, 128);
-    context.lineTo(offset + 128, 128);
-    context.closePath();
-    context.fill();
-  }
+    for (let offset = -128; offset < 256; offset += 32) {
+      context.beginPath();
+      context.moveTo(offset, 0);
+      context.lineTo(offset + 16, 0);
+      context.lineTo(offset + 16 + 128, 128);
+      context.lineTo(offset + 128, 128);
+      context.closePath();
+      context.fill();
+    }
+  });
 
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.repeat.set(4, 1);
   return texture;

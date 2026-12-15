@@ -4,8 +4,9 @@ export interface Stage {
   camera: PerspectiveCamera;
   renderer: WebGLRenderer;
   scene: Scene;
+  onResize(listener: (width: number, height: number) => void): void;
   /** Calls `onFrame` before every render. `deltaSeconds` is never negative and is capped so a backgrounded tab does not jump on return. */
-  start(onFrame: (deltaSeconds: number) => void): void;
+  start(onFrame: (deltaSeconds: number) => void, render?: () => void): void;
 }
 
 const maxDeltaSeconds = 0.1;
@@ -18,12 +19,15 @@ export function createStage(container: HTMLElement = document.body): Stage {
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(60, 1, 0.1, 1000);
+  const resizeListeners: ((width: number, height: number) => void)[] = [];
 
   const resize = () => {
     const { clientWidth, clientHeight } = container;
     renderer.setSize(clientWidth, clientHeight);
     camera.aspect = clientWidth / clientHeight;
     camera.updateProjectionMatrix();
+
+    for (const listener of resizeListeners) listener(clientWidth, clientHeight);
   };
 
   resize();
@@ -33,7 +37,10 @@ export function createStage(container: HTMLElement = document.body): Stage {
     camera,
     renderer,
     scene,
-    start(onFrame) {
+    onResize(listener) {
+      resizeListeners.push(listener);
+    },
+    start(onFrame, render = () => renderer.render(scene, camera)) {
       const timer = new Timer();
       timer.connect(document);
 
@@ -41,7 +48,7 @@ export function createStage(container: HTMLElement = document.body): Stage {
         timer.update(timestamp);
         // The first frame's timestamp can predate the timer's creation, which makes its delta negative.
         onFrame(Math.min(Math.max(timer.getDelta(), 0), maxDeltaSeconds));
-        renderer.render(scene, camera);
+        render();
       });
     },
   };

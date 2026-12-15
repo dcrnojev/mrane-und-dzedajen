@@ -1,0 +1,92 @@
+import type { TrackTheme } from "./definition";
+
+export const meadowTheme: TrackTheme = {
+  bannerColors: { background: "#ff5a36", text: "#ffffff" },
+  crowdColors: [
+    "#ff4757",
+    "#1e90ff",
+    "#2ed573",
+    "#ffa502",
+    "#a55eea",
+    "#ff6bcb",
+    "#ffd21f",
+  ],
+  flagColors: ["#ff4757", "#ffd21f", "#1e90ff", "#2ed573"],
+  fog: { color: "#8fd3ff", far: 520, near: 160 },
+  ground: {
+    base: "#7cb352",
+    specks: ["#8cc45c", "#6da346", "#94cc66", "#5f9a3e"],
+  },
+  hazard: null,
+  kerbColors: ["#ed6161", "#f9f9f9"],
+  lightGroundColor: "#5a7d3a",
+  name: "Sunny meadow",
+  props: "meadow",
+  road: {
+    base: "#4a4a52",
+    specks: ["#55555e", "#3f3f46", "#5e5e66", "#44444b"],
+  },
+  roadLineColor: "#f2f2f2",
+  sky: { horizon: "#8fd3ff", top: "#3f9be8" },
+  wallColors: ["#1d1d1d", "#d9342b", "#f2f2f2"],
+};
+
+export const beachTheme: TrackTheme = {
+  bannerColors: { background: "#18b6c9", text: "#fff8e1" },
+  crowdColors: [
+    "#ff6f61",
+    "#ffd166",
+    "#06d6a0",
+    "#118ab2",
+    "#ef476f",
+    "#ffffff",
+  ],
+  flagColors: ["#ff6f61", "#ffd166", "#18b6c9", "#06d6a0"],
+  fog: { color: "#c4ecff", far: 580, near: 190 },
+  ground: {
+    base: "#e6cf95",
+    specks: ["#f1dfb0", "#d8bd80", "#fbefcf", "#ccae72"],
+  },
+  hazard: "beach-balls",
+  kerbColors: ["#ff8a3d", "#fff6e0"],
+  lightGroundColor: "#d6c08a",
+  name: "Sandy beach",
+  props: "beach",
+  road: {
+    base: "#58544f",
+    specks: ["#67625b", "#4a4742", "#8a806e", "#5f5a53"],
+  },
+  roadLineColor: "#fff6e0",
+  sky: { horizon: "#c4ecff", top: "#2b98e6" },
+  wallColors: ["#2a2a2a", "#ff6f61", "#18b6c9"],
+};
+
+export const snowTheme: TrackTheme = {
+  bannerColors: { background: "#2f6fd6", text: "#ffffff" },
+  crowdColors: [
+    "#e63946",
+    "#2f6fd6",
+    "#ffd84d",
+    "#2a9d8f",
+    "#f4a261",
+    "#9b5de5",
+  ],
+  flagColors: ["#e63946", "#2f6fd6", "#ffd84d", "#f9f9f9"],
+  fog: { color: "#d8e4f0", far: 470, near: 130 },
+  ground: {
+    base: "#dfe7f0",
+    specks: ["#f4f8fc", "#cfdae6", "#e9f0f7", "#c3d1e0"],
+  },
+  hazard: "penguins",
+  kerbColors: ["#2f6fd6", "#f9f9f9"],
+  lightGroundColor: "#b9c8da",
+  name: "Snowy hill",
+  props: "snow",
+  road: {
+    base: "#565e6b",
+    specks: ["#646c79", "#4a515d", "#9fb0c4", "#5c6471"],
+  },
+  roadLineColor: "#ffd84d",
+  sky: { horizon: "#d8e4f0", top: "#6f9fd8" },
+  wallColors: ["#22262e", "#2f6fd6", "#f2f2f2"],
+};

@@ -1,6 +1,5 @@
 import {
   Color,
-  ConeGeometry,
   CylinderGeometry,
   Group,
   InstancedMesh,
@@ -8,59 +7,51 @@ import {
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
-  Quaternion,
+  RepeatWrapping,
   SphereGeometry,
-  Vector3,
 } from "three";
+import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
+import { beachProps, shorelineZ } from "./props/beach";
+import { meadowProps } from "./props/meadow";
+import { createPlacement, groundSize } from "./props/placement";
+import { snowProps } from "./props/snow";
+import { createTrackside } from "./props/trackside";
+import { seededRandom } from "./seededRandom";
 import { trackHalfWidth, wallDistance, type Track } from "./track";
+import type { TrackTheme } from "./tracks";
 
-const groundSize = 900;
-const treeCount = 260;
-const duckCount = 6;
+/** Width of ground one tile of the grass, sand or snow texture covers. */
+const groundTileSize = 6;
+const cloudCount = 14;
 
 export function createScenery(track: Track): Group {
   const group = new Group();
+  const { theme } = track;
   const random = seededRandom(7);
-
-  const ground = new Mesh(
-    new PlaneGeometry(groundSize, groundSize),
-    new MeshStandardMaterial({ color: "#7cb352", roughness: 1 }),
+  const shoreline = theme.props === "beach" ? shorelineZ(track) : Infinity;
+  const placement = createPlacement(
+    track,
+    random,
+    (_x, z) => z < shoreline - 10,
   );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  group.add(ground);
 
+  group.add(ground(theme));
   group.add(tyreWalls(track));
+  group.add(createTrackside(track, placement));
 
-  const freeSpot = (clearance: number) => {
-    for (;;) {
-      const x = (random() - 0.5) * groundSize * 0.7;
-      const z = (random() - 0.5) * groundSize * 0.6;
-
-      if (
-        distanceToTrack(track, x, z) >
-        trackHalfWidth + wallDistance + clearance
-      )
-        return new Vector3(x, 0, z);
-    }
-  };
-
-  group.add(
-    trees(
-      Array.from({ length: treeCount }, () => freeSpot(4)),
-      random,
-    ),
-  );
-
-  for (let index = 0; index < duckCount; index++) {
-    const duck = rubberDuck();
-    duck.position.copy(freeSpot(14));
-    duck.rotation.y = random() * Math.PI * 2;
-    duck.scale.setScalar(4 + random() * 5);
-    group.add(duck);
+  switch (theme.props) {
+    case "meadow":
+      group.add(meadowProps(placement));
+      break;
+    case "beach":
+      group.add(beachProps(track, placement));
+      break;
+    case "snow":
+      group.add(snowProps(placement));
+      break;
   }
 
-  for (let index = 0; index < 14; index++) {
+  for (let index = 0; index < cloudCount; index++) {
     const cloud = puffyCloud(random);
     cloud.position.set(
       (random() - 0.5) * 700,
@@ -73,6 +64,24 @@ export function createScenery(track: Track): Group {
   return group;
 }
 
+function ground(theme: TrackTheme): Mesh {
+  const texture = canvasTexture(256, 256, (context) =>
+    paintSpeckledSurface(context, theme.ground, 2600, 7, seededRandom(5)),
+  );
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.repeat.setScalar(groundSize / groundTileSize);
+  texture.anisotropy = 8;
+
+  const mesh = new Mesh(
+    new PlaneGeometry(groundSize, groundSize),
+    new MeshStandardMaterial({ map: texture, roughness: 1 }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 function tyreWalls(track: Track): InstancedMesh {
   const spacing = Math.max(1, Math.round(2 * track.samplesPerUnit));
   const count = Math.floor(track.sampleCount / spacing) * 2;
@@ -82,11 +91,9 @@ function tyreWalls(track: Track): InstancedMesh {
     count,
   );
   const matrix = new Matrix4();
-  const colors = [
-    new Color("#1d1d1d"),
-    new Color("#d9342b"),
-    new Color("#f2f2f2"),
-  ];
+  const [plain, firstAccent, secondAccent] = track.theme.wallColors.map(
+    (hex) => new Color(hex),
+  );
   let instance = 0;
 
   for (
@@ -94,7 +101,9 @@ function tyreWalls(track: Track): InstancedMesh {
     index + spacing <= track.sampleCount && instance < count;
     index += spacing
   ) {
-    const sample = track.samples[index]!;
+    const sample = track.samples[index];
+
+    if (!sample) continue;
 
     for (const side of [-1, 1]) {
       const lateral = side * (trackHalfWidth + wallDistance + 0.9);
@@ -104,10 +113,15 @@ function tyreWalls(track: Track): InstancedMesh {
         sample.point.z + sample.right.z * lateral,
       );
       tyres.setMatrixAt(instance, matrix);
-      tyres.setColorAt(
-        instance,
-        colors[(index / spacing) % 4 === 0 ? 1 + (instance % 2) : 0]!,
-      );
+      const color =
+        (index / spacing) % 4 !== 0
+          ? plain
+          : instance % 2 === 0
+            ? firstAccent
+            : secondAccent;
+
+      if (color) tyres.setColorAt(instance, color);
+
       instance++;
     }
   }
@@ -116,80 +130,6 @@ function tyreWalls(track: Track): InstancedMesh {
   tyres.castShadow = true;
   tyres.receiveShadow = true;
   return tyres;
-}
-
-function trees(spots: Vector3[], random: () => number): Group {
-  const group = new Group();
-  const trunks = new InstancedMesh(
-    new CylinderGeometry(0.4, 0.55, 3, 8),
-    new MeshStandardMaterial({ color: "#7a5230" }),
-    spots.length,
-  );
-  const crowns = new InstancedMesh(
-    new ConeGeometry(2.4, 6, 9),
-    new MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }),
-    spots.length,
-  );
-  const greens = [
-    new Color("#2e7d32"),
-    new Color("#388e3c"),
-    new Color("#558b2f"),
-    new Color("#1b5e20"),
-  ];
-  const matrix = new Matrix4();
-  const rotation = new Quaternion();
-
-  spots.forEach((spot, index) => {
-    const size = 0.8 + random() * 0.9;
-    const scale = new Vector3(size, size, size);
-    matrix.compose(new Vector3(spot.x, 1.5 * size, spot.z), rotation, scale);
-    trunks.setMatrixAt(index, matrix);
-    matrix.compose(new Vector3(spot.x, 5.5 * size, spot.z), rotation, scale);
-    crowns.setMatrixAt(index, matrix);
-    crowns.setColorAt(index, greens[index % greens.length]!);
-  });
-
-  for (const mesh of [trunks, crowns]) {
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-
-  return group;
-}
-
-function rubberDuck(): Group {
-  const duck = new Group();
-  const yellow = new MeshStandardMaterial({
-    color: "#ffd600",
-    roughness: 0.35,
-  });
-  const body = new Mesh(new SphereGeometry(1, 20, 14), yellow);
-  body.scale.set(1.2, 0.8, 1.5);
-  body.position.y = 0.7;
-  const head = new Mesh(new SphereGeometry(0.6, 18, 12), yellow);
-  head.position.set(0, 1.75, 0.8);
-  const beak = new Mesh(
-    new ConeGeometry(0.25, 0.6, 10),
-    new MeshStandardMaterial({ color: "#ff8f00" }),
-  );
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 1.65, 1.45);
-
-  for (const side of [-1, 1]) {
-    const eye = new Mesh(
-      new SphereGeometry(0.1, 8, 6),
-      new MeshStandardMaterial({ color: "#111111" }),
-    );
-    eye.position.set(side * 0.28, 1.9, 1.3);
-    duck.add(eye);
-  }
-
-  for (const part of [body, head, beak]) {
-    part.castShadow = true;
-    duck.add(part);
-  }
-
-  return duck;
 }
 
 function puffyCloud(random: () => number): Group {
@@ -211,24 +151,4 @@ function puffyCloud(random: () => number): Group {
   }
 
   return cloud;
-}
-
-function distanceToTrack(track: Track, x: number, z: number): number {
-  let nearest = Infinity;
-
-  for (let index = 0; index < track.sampleCount; index += 5) {
-    const point = track.samples[index]!.point;
-    nearest = Math.min(nearest, Math.hypot(point.x - x, point.z - z));
-  }
-
-  return nearest;
-}
-
-/** Same scenery on every visit. */
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
 }

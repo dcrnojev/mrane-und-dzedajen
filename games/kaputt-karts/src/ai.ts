@@ -7,6 +7,8 @@ import {
 import { sampleAt, type Track } from "./track";
 
 export interface AiDriver {
+  /** Seconds spent cornering hard; pays out a short boost on the corner exit, standing in for a mini-turbo. */
+  cornerSeconds: number;
   /** Seconds until it fires the item it holds. */
   itemDelaySeconds: number;
   laneOffset: number;
@@ -15,8 +17,17 @@ export interface AiDriver {
   weavePhase: number;
 }
 
+const cornerSteer = 0.45;
+const cornerMinSpeed = 18;
+const cornerExitSteer = 0.2;
+const cornerBoostMinSeconds = 0.6;
+/** Boost seconds per second of cornering, scaled by skill. */
+const cornerBoostRate = 0.7;
+const cornerBoostMaxSeconds = 1;
+
 export function createAiDriver(skill: number): AiDriver {
   return {
+    cornerSeconds: 0,
     itemDelaySeconds: randomItemDelay(),
     laneOffset: (Math.random() - 0.5) * 8,
     skill,
@@ -53,7 +64,9 @@ export function aiControls(
   // Catch up when far behind the player, ease off when far ahead, so the pack stays close.
   const gapToPlayer = raceProgress(player, track) - raceProgress(kart, track);
   kart.topSpeedFactor =
-    driver.skill * (1 + Math.max(-0.12, Math.min(0.15, gapToPlayer * 0.9)));
+    driver.skill * (1 + Math.max(-0.1, Math.min(0.2, gapToPlayer * 1.2)));
+
+  boostOutOfCorners(kart, driver, steer, speed, deltaSeconds);
 
   let useItem = false;
 
@@ -66,7 +79,33 @@ export function aiControls(
     }
   }
 
-  return { steer, throttle, useItem };
+  return { drift: false, steer, throttle, trick: false, useItem };
+}
+
+function boostOutOfCorners(
+  kart: Kart,
+  driver: AiDriver,
+  steer: number,
+  speed: number,
+  deltaSeconds: number,
+): void {
+  if (Math.abs(steer) > cornerSteer && speed > cornerMinSpeed) {
+    driver.cornerSeconds += deltaSeconds;
+    return;
+  }
+
+  if (Math.abs(steer) > cornerExitSteer) return;
+
+  if (driver.cornerSeconds >= cornerBoostMinSeconds)
+    kart.boostSeconds = Math.max(
+      kart.boostSeconds,
+      Math.min(
+        cornerBoostMaxSeconds,
+        driver.cornerSeconds * cornerBoostRate * driver.skill,
+      ),
+    );
+
+  driver.cornerSeconds = 0;
 }
 
 function randomItemDelay(): number {

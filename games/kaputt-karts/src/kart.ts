@@ -22,14 +22,35 @@ export interface KartControls {
   /** -1 (left) to 1 (right). */
   steer: number;
   useItem: boolean;
+  /** Held: drifts while steering on the ground, and fires a mini-turbo when let go. */
+  drift: boolean;
+  /** Pressed this frame: starts an air trick while airborne. */
+  trick: boolean;
+}
+
+export interface AirTrick {
+  /** 1 or -1, the way a spin turns, matching `steer`. */
+  direction: number;
+  elapsedSeconds: number;
+  style: "flip" | "spin";
 }
 
 export interface Kart {
   boostSeconds: number;
   color: string;
+  /** -1 drifting left, 1 drifting right, 0 not drifting. */
+  driftDirection: number;
+  /** How long the current drift has charged; sets the mini-turbo tier (see `driftTier`). */
+  driftSeconds: number;
   finishSeconds: number | null;
+  /** Height of the road under the kart: 0, or a ramp's top face. */
+  groundHeight: number;
+  /** Nose-up angle of the road under the kart while it drives on a ramp. */
+  groundPitch: number;
   /** Radians; 0 faces +Z. */
   heading: number;
+  /** 0 to 1: how hard the last landing, wall hit or bump jolted the kart; fades out over time. */
+  impactStrength: number;
   isPlayer: boolean;
   item: ItemKind | null;
   lapsCompleted: number;
@@ -39,10 +60,13 @@ export interface Kart {
   spinSeconds: number;
   squash: number;
   squashVelocity: number;
+  /** Smoothed steering, -1 to 1, following `KartControls.steer`. */
   steer: number;
   /** Multiplies top speed: AI skill and catch-up. */
   topSpeedFactor: number;
   trackIndex: number;
+  /** The air trick being played, until the kart lands. */
+  trick: AirTrick | null;
   velocity: Vector3;
   verticalSpeed: number;
 }
@@ -65,10 +89,55 @@ const rollingDrag = 6;
 const grip = 7;
 const spinGrip = 1.2;
 const turnRate = 2.3;
+const lowSpeedTurnFactor = 1.15;
+const topSpeedTurnFactor = 0.75;
+/** Speed at which steering reaches full strength, so a kart that is barely rolling turns gently. */
+const fullSteerSpeed = 6;
+const airTurnFactor = 0.35;
+/** Per second: steering eases in, but snaps back to centre and across to the other side quickly. */
+const steerInRate = 6;
+const steerReturnRate = 14;
 const gravity = 34;
-const rampLaunchSpeed = 13;
 const boostPadSeconds = 1.2;
 const offTrackSpeedFactor = 0.55;
+
+const driftMinSpeed = 14;
+const driftHopSpeed = 4.5;
+const driftGrip = 4.5;
+const driftTurnRate = 2.3;
+/** Share of the drift turn kept with the stick centred; steering into the drift adds the rest, steering out takes it away. */
+const driftNeutralTurn = 0.55;
+const driftBodyYaw = 0.35;
+const miniTurboTiers = [
+  { chargeSeconds: 0.45, boostSeconds: 0.35 },
+  { chargeSeconds: 0.9, boostSeconds: 0.65 },
+  { chargeSeconds: 1.5, boostSeconds: 1 },
+];
+
+// The ramp's top face, matching the wedge mesh in `createTrackMeshes` (track.ts): a box 5 long and 0.3 thick, centred
+// 1.5 behind the ramp's sample at height 0.55 and pitched up 0.22 rad toward the direction of travel.
+const rampPitch = 0.22;
+const rampHalfLength = 2.5;
+const rampHalfThickness = 0.15;
+const rampCentreBehind = 1.5;
+const rampCentreHeight = 0.55;
+const rampHalfWidth = trackHalfWidth - 1;
+const rampLipHeight =
+  rampCentreHeight +
+  rampHalfThickness * Math.cos(rampPitch) +
+  rampHalfLength * Math.sin(rampPitch);
+/** Vertical launch speed per unit of forward speed off a ramp's lip: steeper than the wedge, for arcade air. */
+const rampKick = 0.42;
+
+const trickSeconds = 0.4;
+const trickBoostSeconds = 0.7;
+const trickMinHeight = 0.6;
+const trickMinRiseSpeed = 6;
+const botchedTrickSpeedFactor = 0.75;
+const flipPivotHeight = 0.9;
+
+const landingJoltSpeed = 8;
+const impactFadeRate = 5;
 
 export function createKart(
   setup: KartSetup,
@@ -78,16 +147,24 @@ export function createKart(
 ): Kart {
   const sample = track.samples[trackIndex]!;
   const position = sample.point.clone().addScaledVector(sample.right, lateral);
+  const model = buildKartModel(setup.color, setup.hat);
+  // Yaw first, then pitch, so ramp tilts and flips turn around the kart's own sideways axis.
+  model.root.rotation.order = "YXZ";
 
   return {
     boostSeconds: 0,
     color: setup.color,
+    driftDirection: 0,
+    driftSeconds: 0,
     finishSeconds: null,
+    groundHeight: 0,
+    groundPitch: 0,
     heading: Math.atan2(sample.forward.x, sample.forward.z),
+    impactStrength: 0,
     isPlayer: setup.isPlayer,
     item: null,
     lapsCompleted: -1,
-    model: buildKartModel(setup.color, setup.hat),
+    model,
     name: setup.name,
     position,
     spinSeconds: 0,
@@ -96,6 +173,7 @@ export function createKart(
     steer: 0,
     topSpeedFactor: 1,
     trackIndex,
+    trick: null,
     velocity: new Vector3(),
     verticalSpeed: 0,
   };
@@ -114,7 +192,12 @@ export function forwardSpeed(kart: Kart): number {
 }
 
 export function isAirborne(kart: Kart): boolean {
-  return kart.position.y > 0.01 || kart.verticalSpeed > 0;
+  return kart.position.y > kart.groundHeight + 0.01 || kart.verticalSpeed > 0;
+}
+
+/** 0 while not drifting or not charged yet, then 1 to 3 as the mini-turbo charges. */
+export function driftTier(kart: Kart): number {
+  return chargedTiers(kart).length;
 }
 
 export function updateKart(
@@ -145,9 +228,19 @@ export function updateKart(
   const spinning = kart.spinSeconds > 0;
   const throttle = spinning ? 0 : controls.throttle;
 
-  kart.steer = spinning ? 0 : controls.steer;
+  kart.steer = followSteerInput(
+    kart.steer,
+    spinning ? 0 : controls.steer,
+    deltaSeconds,
+  );
   kart.boostSeconds = Math.max(0, kart.boostSeconds - deltaSeconds);
   kart.spinSeconds = Math.max(0, kart.spinSeconds - deltaSeconds);
+  kart.impactStrength *= Math.exp(-impactFadeRate * deltaSeconds);
+
+  if (kart.trick) kart.trick.elapsedSeconds += deltaSeconds;
+  else if (controls.trick && !onGround) startTrick(kart, controls.steer);
+
+  updateDrift(kart, controls, along, onGround, offTrack, deltaSeconds);
 
   if (onGround) {
     if (boosting) along += boostAcceleration * deltaSeconds;
@@ -166,7 +259,16 @@ export function updateKart(
       along -= (along - topSpeed) * Math.min(1, 3 * deltaSeconds);
 
     along = Math.max(along, -reverseTopSpeed);
-    across *= Math.exp(-(spinning ? spinGrip : grip) * deltaSeconds);
+
+    if (kart.driftDirection !== 0) {
+      // A drift slides wide without scrubbing speed: grip turns the sideways speed back into forward speed.
+      const speed = Math.min(
+        Math.hypot(along, across),
+        Math.max(along, topSpeed),
+      );
+      across *= Math.exp(-driftGrip * deltaSeconds);
+      along = Math.sqrt(Math.max(0, speed ** 2 - across ** 2));
+    } else across *= Math.exp(-(spinning ? spinGrip : grip) * deltaSeconds);
   }
 
   kart.velocity
@@ -175,34 +277,17 @@ export function updateKart(
     .addScaledVector(right, across);
 
   if (spinning) kart.heading += 14 * deltaSeconds;
-  else {
-    const steerStrength = onGround
-      ? Math.max(-1, Math.min(1, along / 10))
-      : 0.35;
-    kart.heading -= kart.steer * turnRate * steerStrength * deltaSeconds;
-  }
+  else kart.heading -= turnSpeed(kart, along, onGround) * deltaSeconds;
 
   kart.position.addScaledVector(kart.velocity, deltaSeconds);
-
-  if (!onGround) {
-    kart.verticalSpeed -= gravity * deltaSeconds;
-    kart.position.y += kart.verticalSpeed * deltaSeconds;
-
-    if (kart.position.y <= 0) {
-      if (kart.verticalSpeed < -6)
-        kart.squashVelocity += kart.verticalSpeed * 0.18;
-
-      kart.position.y = 0;
-      kart.verticalSpeed = 0;
-    }
-  }
+  followGround(kart, track, along, onGround, deltaSeconds);
 
   const previousIndex = kart.trackIndex;
   kart.trackIndex = findNearestIndex(track, kart.position, previousIndex);
 
   keepInsideWalls(kart, track);
   countLaps(kart, track, previousIndex);
-  applyTrackFeatures(kart, track, previousIndex, along);
+  applyBoostPads(kart, track, previousIndex);
 }
 
 /** Pushes overlapping karts apart and trades some speed, bumper-car style. */
@@ -242,6 +327,8 @@ export function resolveKartCollisions(karts: Kart[]): void {
       b.velocity.z += nz * impulse;
       a.squashVelocity += Math.min(closingSpeed, 20) * 0.08;
       b.squashVelocity += Math.min(closingSpeed, 20) * 0.08;
+      jolt(a, closingSpeed / 25);
+      jolt(b, closingSpeed / 25);
     }
   }
 }
@@ -255,8 +342,23 @@ export function syncKartModel(
   const { body, pupils, propeller, root, wheels } = kart.model;
   const along = forwardSpeed(kart);
 
+  const trickAngle = kart.trick
+    ? Math.PI *
+      2 *
+      (1 - (1 - Math.min(1, kart.trick.elapsedSeconds / trickSeconds)) ** 3)
+    : 0;
+  const flipAngle = kart.trick?.style === "flip" ? trickAngle : 0;
+  const spinAngle =
+    kart.trick?.style === "spin" ? -kart.trick.direction * trickAngle : 0;
+
+  // A flip turns around the kart's middle rather than its wheels, so the root shifts to keep that point in place.
   root.position.copy(kart.position);
-  root.rotation.y = kart.heading;
+  root.position.y += flipPivotHeight * (1 - Math.cos(flipAngle));
+  root.position.x -=
+    Math.sin(kart.heading) * flipPivotHeight * Math.sin(flipAngle);
+  root.position.z -=
+    Math.cos(kart.heading) * flipPivotHeight * Math.sin(flipAngle);
+  root.rotation.set(-kart.groundPitch + flipAngle, kart.heading + spinAngle, 0);
 
   kart.squashVelocity +=
     (-160 * kart.squash - 7 * kart.squashVelocity) * deltaSeconds;
@@ -274,6 +376,9 @@ export function syncKartModel(
     -0.35,
     Math.min(0.35, -kart.verticalSpeed * 0.025),
   );
+  body.rotation.y +=
+    (-kart.driftDirection * driftBodyYaw - body.rotation.y) *
+    Math.min(1, 10 * deltaSeconds);
 
   for (const wheel of wheels)
     wheel.rotation.x += wheelSpin(along * deltaSeconds);
@@ -287,6 +392,215 @@ export function syncKartModel(
 
   if (propeller)
     propeller.rotation.y += (6 + Math.abs(along) * 0.6) * deltaSeconds;
+}
+
+function followSteerInput(
+  current: number,
+  target: number,
+  deltaSeconds: number,
+): number {
+  const turningIn =
+    current * target >= 0 && Math.abs(target) > Math.abs(current);
+  const step = (turningIn ? steerInRate : steerReturnRate) * deltaSeconds;
+  return current + Math.max(-step, Math.min(step, target - current));
+}
+
+/** Radians per second the kart turns; positive turns right. */
+function turnSpeed(kart: Kart, along: number, onGround: boolean): number {
+  const airFactor = onGround ? 1 : airTurnFactor;
+
+  if (kart.driftDirection !== 0) {
+    const steerIntoDrift = kart.steer * kart.driftDirection;
+    return (
+      kart.driftDirection *
+      driftTurnRate *
+      (driftNeutralTurn + (1 - driftNeutralTurn) * steerIntoDrift) *
+      airFactor
+    );
+  }
+
+  if (!onGround) return kart.steer * turnRate * airFactor;
+
+  const speedRatio = Math.min(1, Math.abs(along) / baseTopSpeed);
+  const speedFactor =
+    lowSpeedTurnFactor + (topSpeedTurnFactor - lowSpeedTurnFactor) * speedRatio;
+  const rollingFactor = Math.max(-1, Math.min(1, along / fullSteerSpeed));
+  return kart.steer * turnRate * speedFactor * rollingFactor;
+}
+
+function updateDrift(
+  kart: Kart,
+  controls: KartControls,
+  along: number,
+  onGround: boolean,
+  offTrack: boolean,
+  deltaSeconds: number,
+): void {
+  const spinning = kart.spinSeconds > 0;
+
+  if (kart.driftDirection === 0) {
+    if (
+      controls.drift &&
+      onGround &&
+      !spinning &&
+      along >= driftMinSpeed &&
+      Math.abs(controls.steer) > 0.3
+    ) {
+      kart.driftDirection = Math.sign(controls.steer);
+      kart.driftSeconds = 0;
+      kart.verticalSpeed = driftHopSpeed;
+      kart.squashVelocity += 1.5;
+    }
+
+    return;
+  }
+
+  if (spinning || along < driftMinSpeed * 0.6) endDrift(kart, false);
+  else if (!controls.drift) endDrift(kart, true);
+  else if (onGround && !offTrack) kart.driftSeconds += deltaSeconds;
+}
+
+function endDrift(kart: Kart, firesMiniTurbo: boolean): void {
+  const tier = chargedTiers(kart).at(-1);
+
+  if (firesMiniTurbo && tier)
+    kart.boostSeconds = Math.max(kart.boostSeconds, tier.boostSeconds);
+
+  kart.driftDirection = 0;
+  kart.driftSeconds = 0;
+}
+
+function chargedTiers(kart: Kart): typeof miniTurboTiers {
+  if (kart.driftDirection === 0) return [];
+
+  return miniTurboTiers.filter(
+    (tier) => kart.driftSeconds >= tier.chargeSeconds,
+  );
+}
+
+function startTrick(kart: Kart, steer: number): void {
+  const heightAboveGround = kart.position.y - kart.groundHeight;
+
+  if (
+    heightAboveGround < trickMinHeight &&
+    kart.verticalSpeed < trickMinRiseSpeed
+  )
+    return;
+
+  kart.trick = {
+    direction: Math.sign(steer) || 1,
+    elapsedSeconds: 0,
+    style: Math.abs(steer) > 0.3 ? "spin" : "flip",
+  };
+}
+
+/** Keeps a grounded kart on the road surface, launches it off a ramp's lip, and flies and lands it when airborne. */
+function followGround(
+  kart: Kart,
+  track: Track,
+  along: number,
+  wasOnGround: boolean,
+  deltaSeconds: number,
+): void {
+  const previousGroundHeight = kart.groundHeight;
+  kart.groundHeight = groundHeightAt(track, kart.position.x, kart.position.z);
+  kart.groundPitch = 0;
+
+  if (wasOnGround && kart.verticalSpeed <= 0) {
+    if (kart.groundHeight >= previousGroundHeight - 0.01) {
+      kart.position.y = kart.groundHeight;
+      kart.groundPitch = groundPitchAt(track, kart);
+      return;
+    }
+
+    // Scaled by the height it rolled off, so the lip launches fully and slipping off a low edge barely hops.
+    kart.verticalSpeed =
+      Math.max(0, along) * rampKick * (previousGroundHeight / rampLipHeight);
+  }
+
+  kart.verticalSpeed -= gravity * deltaSeconds;
+  kart.position.y += kart.verticalSpeed * deltaSeconds;
+
+  if (kart.position.y <= kart.groundHeight) land(kart);
+}
+
+function land(kart: Kart): void {
+  const landingSpeed = -kart.verticalSpeed;
+
+  if (landingSpeed > 6) kart.squashVelocity -= landingSpeed * 0.18;
+
+  if (landingSpeed > landingJoltSpeed) jolt(kart, landingSpeed / 30);
+
+  kart.position.y = kart.groundHeight;
+  kart.verticalSpeed = 0;
+
+  const trick = kart.trick;
+  kart.trick = null;
+
+  if (!trick) return;
+
+  if (trick.elapsedSeconds >= trickSeconds) {
+    kart.boostSeconds = Math.max(kart.boostSeconds, trickBoostSeconds);
+    kart.squashVelocity += 2;
+  } else {
+    kart.velocity.multiplyScalar(botchedTrickSpeedFactor);
+    kart.squashVelocity -= 3;
+    jolt(kart, 0.5);
+  }
+}
+
+/** Height of the road at a point: a ramp's top face where one stands, else 0. */
+function groundHeightAt(track: Track, x: number, z: number): number {
+  let height = 0;
+
+  for (const rampIndex of track.rampIndexes) {
+    const sample = track.samples[rampIndex];
+
+    if (!sample) continue;
+
+    const dx = x - sample.point.x;
+    const dz = z - sample.point.z;
+    const lateral = dx * sample.right.x + dz * sample.right.z;
+
+    if (Math.abs(lateral) > rampHalfWidth) continue;
+
+    const alongRamp = dx * sample.forward.x + dz * sample.forward.z;
+    const alongFace =
+      (alongRamp + rampCentreBehind + rampHalfThickness * Math.sin(rampPitch)) /
+      Math.cos(rampPitch);
+
+    if (Math.abs(alongFace) > rampHalfLength) continue;
+
+    height = Math.max(
+      height,
+      rampCentreHeight +
+        rampHalfThickness * Math.cos(rampPitch) +
+        alongFace * Math.sin(rampPitch),
+    );
+  }
+
+  return height;
+}
+
+function groundPitchAt(track: Track, kart: Kart): number {
+  const probeDistance = 1;
+  const dx = Math.sin(kart.heading) * probeDistance;
+  const dz = Math.cos(kart.heading) * probeDistance;
+  const ahead = groundHeightAt(
+    track,
+    kart.position.x + dx,
+    kart.position.z + dz,
+  );
+  const behind = groundHeightAt(
+    track,
+    kart.position.x - dx,
+    kart.position.z - dz,
+  );
+  return Math.atan2(ahead - behind, probeDistance * 2);
+}
+
+function jolt(kart: Kart, strength: number): void {
+  kart.impactStrength = Math.max(kart.impactStrength, Math.min(1, strength));
 }
 
 function keepInsideWalls(kart: Kart, track: Track): void {
@@ -305,6 +619,7 @@ function keepInsideWalls(kart: Kart, track: Track): void {
     kart.velocity.addScaledVector(right, -speedIntoWall * 1.5 * outward);
     kart.velocity.multiplyScalar(0.8);
     kart.squashVelocity += Math.min(speedIntoWall, 20) * 0.1;
+    jolt(kart, speedIntoWall / 25);
   }
 }
 
@@ -318,33 +633,17 @@ function countLaps(kart: Kart, track: Track, previousIndex: number): void {
     kart.lapsCompleted--;
 }
 
-function applyTrackFeatures(
-  kart: Kart,
-  track: Track,
-  previousIndex: number,
-  along: number,
-): void {
-  if (previousIndex === kart.trackIndex) return;
+function applyBoostPads(kart: Kart, track: Track, previousIndex: number): void {
+  if (previousIndex === kart.trackIndex || isAirborne(kart)) return;
 
   const lateral = lateralOffset(track, kart.position, kart.trackIndex);
 
   for (const pad of track.boostPads) {
     if (
-      !isAirborne(kart) &&
       Math.abs(lateral - pad.lateral) < 2.6 &&
       passedIndex(track, previousIndex, kart.trackIndex, pad.index)
     ) {
       kart.boostSeconds = Math.max(kart.boostSeconds, boostPadSeconds);
-    }
-  }
-
-  for (const rampIndex of track.rampIndexes) {
-    if (
-      !isAirborne(kart) &&
-      Math.abs(lateral) < trackHalfWidth - 1 &&
-      passedIndex(track, previousIndex, kart.trackIndex, rampIndex)
-    ) {
-      kart.verticalSpeed = rampLaunchSpeed + Math.max(0, along) * 0.12;
     }
   }
 }

@@ -37,8 +37,8 @@ export function buildKartModel(color: string, hat: HatStyle): KartModel {
 
   const paint = new MeshStandardMaterial({
     color,
-    roughness: 0.45,
-    metalness: 0.1,
+    roughness: 0.3,
+    metalness: 0.2,
   });
   const dark = new MeshStandardMaterial({ color: "#222222", roughness: 0.8 });
   const skin = new MeshStandardMaterial({ color: "#f2c9a0", roughness: 0.7 });
@@ -183,9 +183,9 @@ function addHat(body: Group, hat: HatStyle, y: number): Object3D | null {
     }
     case "crown": {
       const gold = new MeshStandardMaterial({
-        color: "#f5c542",
-        metalness: 0.7,
-        roughness: 0.3,
+        color: "#ffcf40",
+        metalness: 0.6,
+        roughness: 0.2,
       });
       addPart(
         body,

@@ -59,8 +59,8 @@ export function createItems(
         boxGeometry,
         new MeshStandardMaterial({
           map: boxTexture,
-          emissive: "#ffffff",
-          emissiveIntensity: 0.25,
+          emissiveMap: boxTexture,
+          emissiveIntensity: 0.8,
         }),
       );
       mesh.position
@@ -94,11 +94,13 @@ export function createItems(
           0,
         );
         box.mesh.position.y = 1.3 + Math.sin(elapsedSeconds * 3 + index) * 0.2;
-        (box.mesh.material as MeshStandardMaterial).color.setHSL(
+        const material = box.mesh.material as MeshStandardMaterial;
+        material.color.setHSL(
           (elapsedSeconds * 0.3 + index * 0.1) % 1,
           0.8,
           0.6,
         );
+        material.emissive.copy(material.color);
 
         if (!box.mesh.visible) return;
 

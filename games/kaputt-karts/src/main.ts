@@ -1,9 +1,12 @@
-import { DirectionalLight, Fog, HemisphereLight, Color, Vector3 } from "three";
+import { DirectionalLight, Vector3 } from "three";
 import { createStage } from "#shared/engine/stage";
 import { createKeyboard } from "#shared/input/keyboard";
 import { addHint, addMenuLink } from "#shared/ui/hud";
 import { aiControls, createAiDriver, type AiDriver } from "./ai";
+import { createHazards } from "./hazards";
+import { createEffects } from "./effects";
 import { createHud } from "./hud";
+import { createPlayerInput } from "./input";
 import { createItems } from "./items";
 import {
   baseTopSpeed,
@@ -19,9 +22,16 @@ import {
   type KartControls,
   type KartSetup,
 } from "./kart";
+import { createKartWatch } from "./kartWatch";
+import { createPauseMenu } from "./pause";
+import { qualityLevels } from "./quality";
+import { createRendering } from "./rendering";
 import { createScenery } from "./scenery";
+import { createSky } from "./sky";
 import { createSounds } from "./sounds";
+import { createSpeedLines } from "./speedLines";
 import { buildTrack, createTrackMeshes } from "./track";
+import { chooseTrack } from "./trackSelect";
 
 const lapCount = 3;
 const countdownSeconds = 3;
@@ -67,22 +77,35 @@ const roster: (KartSetup & { skill: number })[] = [
 ];
 
 const stage = createStage();
-stage.renderer.shadowMap.enabled = true;
 stage.camera.far = 1200;
 stage.camera.updateProjectionMatrix();
 
 const keyboard = createKeyboard();
+const playerInput = createPlayerInput(keyboard);
+const pauseMenu = createPauseMenu();
+const speedLines = createSpeedLines();
 addMenuLink();
-addHint("WASD / arrows: drive · Space: use item · H: honk · M: mute");
+addHint(
+  "WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too",
+);
 
-const sky = new Color("#8fd3ff");
-stage.scene.background = sky;
-stage.scene.fog = new Fog(sky, 160, 520);
-stage.scene.add(new HemisphereLight("#ffffff", "#5a7d3a", 1.6));
+const sunOffset = new Vector3(40, 70, 25);
+const trackDefinition = await chooseTrack();
+const { theme } = trackDefinition;
+createSky(
+  stage.scene,
+  stage.renderer,
+  {
+    top: theme.sky.top,
+    horizon: theme.sky.horizon,
+    ground: theme.lightGroundColor,
+    sunGlow: "#fff2cc",
+  },
+  theme.fog,
+  sunOffset,
+);
 
-const sun = new DirectionalLight("#fff4e0", 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+const sun = new DirectionalLight("#fff4e0", 2.8);
 Object.assign(sun.shadow.camera, {
   left: -45,
   right: 45,
@@ -92,14 +115,29 @@ Object.assign(sun.shadow.camera, {
   far: 200,
 });
 stage.scene.add(sun, sun.target);
+const rendering = createRendering(stage, sun);
 
-const track = buildTrack();
+const graphicsLabel = () => `Graphics: ${rendering.getQuality()}`;
+pauseMenu.addButton(graphicsLabel(), (button) => {
+  const next =
+    qualityLevels[
+      (qualityLevels.indexOf(rendering.getQuality()) + 1) % qualityLevels.length
+    ];
+
+  if (next) rendering.setQuality(next);
+
+  button.textContent = graphicsLabel();
+});
+
+const track = buildTrack(trackDefinition);
 const trackMeshes = createTrackMeshes(track);
-stage.scene.add(trackMeshes.root, createScenery(track));
+const hazards = createHazards(track);
+stage.scene.add(trackMeshes.root, createScenery(track), hazards.root);
 
 const sounds = createSounds();
 const items = createItems(stage.scene, track, (event, kart) => {
-  if (kart.isPlayer) sounds.item(event);
+  sounds.item(event, kart);
+  effects.item(event, kart);
 });
 
 const drivers = new Map<Kart, AiDriver>();
@@ -113,28 +151,45 @@ const karts = roster.map((setup, slot) => {
 
 const player = karts.find((kart) => kart.isPlayer)!;
 const hud = createHud(track, karts.length);
+const kartWatch = createKartWatch(track, karts);
+const effects = createEffects(stage.scene, kartWatch);
+sounds.follow(kartWatch);
 
-const idle: KartControls = { steer: 0, throttle: 0, useItem: false };
+const idle: KartControls = {
+  drift: false,
+  steer: 0,
+  throttle: 0,
+  trick: false,
+  useItem: false,
+};
 let elapsedSeconds = 0;
 let waitingForStart = true;
 let countdownLeft = countdownSeconds;
 let lastCountdownNumber = countdownSeconds + 1;
 let raceSeconds = 0;
-let muted = false;
+let muted = sounds.isMuted();
 let cameraHeading = player.heading;
 
-stage.camera.position.copy(chasePosition());
+const cameraAnchor = chasePosition();
+stage.camera.position.copy(cameraAnchor);
 
 stage.start((deltaSeconds) => {
+  const input = playerInput.read();
+
+  if (input.pausePressed) pauseMenu.toggle();
+
+  if (pauseMenu.isOpen()) {
+    pauseMenu.navigate(input.menu);
+    sounds.engine(0, false);
+    return;
+  }
+
   elapsedSeconds += deltaSeconds;
   const racing = countdownLeft <= 0;
 
-  if (waitingForStart)
-    waitingForStart = !keyboard.isDown("KeyW") && !keyboard.isDown("ArrowUp");
+  if (waitingForStart) waitingForStart = input.controls.throttle <= 0;
   else if (racing) raceSeconds += deltaSeconds;
   else runCountdown(deltaSeconds);
-
-  const playerUsesItem = keyboard.wasPressed("Space");
 
   if (keyboard.wasPressed("KeyH")) honk();
 
@@ -144,7 +199,7 @@ stage.start((deltaSeconds) => {
     const controls = !racing
       ? idle
       : kart.isPlayer && kart.finishSeconds === null
-        ? playerControls(playerUsesItem)
+        ? input.controls
         : aiControls(
             kart,
             drivers.get(kart)!,
@@ -164,12 +219,17 @@ stage.start((deltaSeconds) => {
 
   resolveKartCollisions(karts);
   items.update(karts, elapsedSeconds);
+  hazards.update(karts, elapsedSeconds);
+  hazards.update(karts, elapsedSeconds);
   trackMeshes.animate(deltaSeconds);
 
   for (const kart of karts) syncKartModel(kart, deltaSeconds, elapsedSeconds);
 
   followWithCamera(deltaSeconds);
-  sun.position.copy(player.position).add(new Vector3(40, 70, 25));
+  kartWatch.update(deltaSeconds);
+  effects.update(deltaSeconds);
+  sounds.update(stage.camera);
+  sun.position.copy(player.position).add(sunOffset);
   sun.target.position.copy(player.position);
 
   const standings = [...karts].sort(compareStandings);
@@ -197,15 +257,7 @@ stage.start((deltaSeconds) => {
     Math.min(1, Math.abs(forwardSpeed(player)) / baseTopSpeed),
     player.boostSeconds > 0,
   );
-});
-
-function playerControls(useItem: boolean): KartControls {
-  return {
-    steer: keyboard.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]),
-    throttle: keyboard.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]),
-    useItem,
-  };
-}
+}, rendering.render);
 
 function runCountdown(deltaSeconds: number): void {
   countdownLeft -= deltaSeconds;
@@ -219,7 +271,7 @@ function runCountdown(deltaSeconds: number): void {
 
 /** Everyone nearby jumps in fright. */
 function honk(): void {
-  sounds.honk();
+  sounds.honk(player);
 
   for (const kart of karts) {
     if (
@@ -263,18 +315,28 @@ function followWithCamera(deltaSeconds: number): void {
     cameraHeading += turn * (1 - Math.exp(-5 * deltaSeconds));
   }
 
-  stage.camera.position.lerp(chasePosition(), 1 - Math.exp(-8 * deltaSeconds));
+  cameraAnchor.lerp(chasePosition(), 1 - Math.exp(-8 * deltaSeconds));
+  const shake = player.impactStrength * 0.6;
+  stage.camera.position.set(
+    cameraAnchor.x + Math.sin(elapsedSeconds * 53) * shake,
+    cameraAnchor.y + Math.sin(elapsedSeconds * 61 + 1.3) * shake,
+    cameraAnchor.z + Math.sin(elapsedSeconds * 47 + 2.6) * shake,
+  );
   stage.camera.lookAt(
     player.position.x + Math.sin(cameraHeading) * 6,
     player.position.y + 1.2,
     player.position.z + Math.cos(cameraHeading) * 6,
   );
 
-  const targetFov = player.boostSeconds > 0 ? 80 : 65;
+  const boosting = player.boostSeconds > 0;
+  const speedRatio = Math.min(1, Math.abs(forwardSpeed(player)) / baseTopSpeed);
+  const targetFov = 60 + speedRatio * 12 + (boosting ? 8 : 0);
 
   if (Math.abs(stage.camera.fov - targetFov) > 0.1) {
     stage.camera.fov +=
       (targetFov - stage.camera.fov) * (1 - Math.exp(-6 * deltaSeconds));
     stage.camera.updateProjectionMatrix();
   }
+
+  speedLines.update(boosting, deltaSeconds);
 }

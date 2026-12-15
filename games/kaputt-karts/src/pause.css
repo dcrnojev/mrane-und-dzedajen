@@ -1,0 +1,64 @@
+.kk-pause {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  place-items: center;
+  background: rgb(10 8 20 / 55%);
+  backdrop-filter: blur(3px);
+  font-family: system-ui, sans-serif;
+}
+
+.kk-pause.kk-pause-open {
+  display: grid;
+}
+
+.kk-pause-panel {
+  width: min(20rem, calc(100vw - 2rem));
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-radius: 1rem;
+  background: rgb(20 18 28 / 92%);
+  color: #fff;
+}
+
+.kk-pause-panel h2 {
+  margin: 0 0 1rem;
+  color: #ffd21f;
+  font-size: 1.8rem;
+  font-style: italic;
+  font-weight: 800;
+  text-align: center;
+}
+
+.kk-pause-rows {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.kk-pause-rows button,
+.kk-pause-rows a {
+  display: block;
+  width: 100%;
+  padding: 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  outline: none;
+  background: #3a3550;
+  color: #fff;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kk-pause-rows button:hover,
+.kk-pause-rows a:hover {
+  background: #4d4670;
+}
+
+.kk-pause-rows button:focus,
+.kk-pause-rows a:focus {
+  background: #ff5a36;
+}

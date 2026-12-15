@@ -1,0 +1,110 @@
+.kk-track-select {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 4rem 1rem 3.5rem;
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 30%, #3b2f5c, #15121f 75%);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+.kk-track-select-title {
+  margin: 0;
+  color: #ffd21f;
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  font-style: italic;
+  font-weight: 900;
+  text-shadow: 0 3px 0 rgb(0 0 0 / 45%);
+}
+
+.kk-track-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 15rem));
+  justify-content: center;
+  gap: 1.25rem;
+  width: min(100%, 52rem);
+}
+
+.kk-track-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0.75rem 1rem;
+  border: 3px solid rgb(255 255 255 / 25%);
+  border-radius: 1rem;
+  background: linear-gradient(
+    to bottom,
+    var(--kk-sky-top),
+    var(--kk-sky-horizon) 55%,
+    var(--kk-ground) 55%
+  );
+  color: #fff;
+  font: inherit;
+  text-shadow:
+    0 2px 0 rgb(0 0 0 / 55%),
+    0 0 10px rgb(0 0 0 / 40%);
+  cursor: pointer;
+  transition:
+    translate 0.12s,
+    border-color 0.12s;
+}
+
+.kk-track-card:hover,
+.kk-track-card:focus-visible {
+  border-color: #ffd21f;
+  outline: none;
+  translate: 0 -4px;
+}
+
+.kk-track-outline {
+  width: 100%;
+  max-width: 10rem;
+  aspect-ratio: 1;
+}
+
+.kk-outline-edge,
+.kk-outline-road {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.kk-outline-edge {
+  stroke: rgb(0 0 0 / 45%);
+  stroke-width: 11;
+}
+
+.kk-outline-road {
+  stroke: #ffffff;
+  stroke-width: 6;
+}
+
+.kk-outline-start {
+  fill: #111111;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.kk-track-name,
+.kk-track-theme {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.kk-track-name {
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.kk-track-theme {
+  font-size: 0.9rem;
+  font-weight: 600;
+}

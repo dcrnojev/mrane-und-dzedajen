@@ -47,5 +47,7 @@ canvas {
   bottom: 0.75rem;
   left: 50%;
   translate: -50% 0;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  text-align: center;
 }

@@ -1,47 +1,40 @@
 # Kaputt Karts roadmap
 
-Where the game goes next. Each idea names the file it starts in. Tick items off or delete them as they land; this file
-describes what's next, not what's done.
+Where the game goes next. Each idea names the file it starts in. Delete items as they land; this file describes
+what's next, not what's done.
 
 ## Suggested order
 
-1. **Feel and controls** first: cheap, and it decides whether everything else is fun.
-2. **Visual and sound effects** together: they share the same moments (landings, hits, boosts, items).
-3. **Art style** decided before any Blender work, so models aren't made twice.
-4. **Custom karts**, then **levels**, both built on the Blender pipeline.
-5. **Music** last, once tracks have a theme to match.
+1. **Tune what just landed** by playing it: drift, effects, sounds, bloom and the new tracks were built in parallel
+   and have only had scripted test drives.
+2. **Art style** decided before any Blender work, so models aren't made twice.
+3. **Custom karts**, then **levels**, both built on the Blender pipeline.
+4. **Music** last, once tracks have a theme to match.
+
+## Tuning
+
+- **Slip thresholds** for skid marks, tyre smoke and screech (`skidSlip`, `smokeSlip` in `effects.ts`, `screechSlip`
+  in `sounds.ts`) were set before drifting existed; check they fire in drifts and hard corners, not on every bend.
+- **Asphalt texture** reads as coarse gravel close to the camera (`canvasTexture.ts` and the road surface in
+  `track.ts`).
+- **Bloom strength** and the flame brightness: boost flames only bloom where many overlap (`rendering.ts`,
+  `effects.ts`).
+- **Top speed** is really about 43 because acceleration outpulls the speed limiter (`kart.ts`); fine as a feel, but
+  `baseTopSpeed` should say what the kart actually does.
+- **Sound mix**: horns, screech and the positional AI engines have never been heard by a person.
 
 ## Feel and controls
 
-- **Drift with a mini-turbo** on Shift: lower `grip` while held and charge a short boost on release (`kart.ts`,
-  `updateKart`). The single biggest upgrade to how racing feels.
-- **Steering curve**: less turn at top speed, a touch more at low speed, and quicker counter-steer (`turnRate` and
-  `steerStrength` in `kart.ts`).
-- **Sense of speed**: camera shake on landings and hits, a wider view at speed, speed lines while boosting
-  (`followWithCamera` in `main.ts`).
-- **Real ramps**: karts drive up the wedge instead of launching at an invisible line; add a trick button in the air
-  that pays out a small boost on landing.
-- **Gamepad support** in `shared/input/`, so every game can use it.
-- **Pause menu** on Esc with Resume, Restart and Menu.
-
-## Visual effects
-
-- **A small particle system** in this game (dust, sparks, smoke): wheel dust off-track, sparks on wall hits, flames
-  while boosting, a green splat on Jelly hits, item boxes bursting into confetti, confetti at the finish. It moves to
-  `shared/` once a second game wants it.
-- **Skid marks** that fade while drifting.
-- **Squash, stretch and googly eyes**, pushed further: bigger reactions to bumps and honks (`syncKartModel` in
+- **Bigger cartoon reactions**: squash, stretch and googly eyes pushed further on bumps and honks (`syncKartModel` in
   `kart.ts`).
+- **A drift-charge cue in the HUD** as well as the coloured sparks (`driftTier` in `kart.ts`).
+- H and M pressed while paused only act after resuming (`main.ts`).
 
 ## Graphics
 
-- **Pick the look first**: cartoon (toon shading with outlines) suits the googly eyes and ducks better than realism.
-  Try `MeshToonMaterial` with a gradient map on one kart before converting everything.
-- **Post-processing**: bloom on boost pads, items and boost flames, plus tone mapping, with the `EffectComposer` from
-  `three/addons`.
-- **Sky and lighting**: a gradient sky dome and an environment map, so kart paint gets highlights.
-- **Ground detail**: textured grass and asphalt, painted lines, trackside props (grandstands, banners, flags).
-- **A quality setting** (shadows, bloom, pixel ratio) so weaker laptops stay smooth.
+- **Pick the look first.** The current lighting (neutral tone mapping, bloom, sky reflections) suits a polished,
+  stylized look; toon shading with outlines would be a different direction.
+- **Time of day per track**: a night variant with neon strips and emissive buildings gets the most out of bloom.
 
 ## Custom karts
 
@@ -54,23 +47,18 @@ describes what's next, not what's done.
 
 ## Levels
 
-- **Tracks as data**: move the control points and feature spots out of `track.ts` into a `tracks/` folder, one file
-  per track, plus a track select screen.
 - **Tracks drawn in Blender**: export the centre line as a curve or a row of empties, so level design happens in
-  Blender instead of in coordinates.
-- **Themes**: each track gets its own palette, props and one signature hazard, all original. Ideas: a beach with
-  rolling beach balls, a snowy hill with sliding penguins, a candy factory with conveyor belts.
-- **Hills**: the physics assumes flat ground at height 0. Hills need a ground height lookup in `track.ts` that
-  `updateKart` follows.
-- **Grand Prix**: three tracks in a row with points, and best times per track in `localStorage`.
+  Blender instead of the coordinates in `tracks/`.
+- **More themes**, each with one signature hazard: a candy factory with conveyor belts, for example.
+- **Hills**: the physics assumes flat ground apart from the ramps. Hills need a ground height lookup in `track.ts`
+  that `updateKart` follows, like `groundHeightAt` does for ramps.
+- **Grand Prix**: the three tracks in a row with points, and best times per track in `localStorage`.
+- **Hazard sounds and effects**: beach balls and penguins hit silently (`hazards/` has no event callback yet).
 
 ## Sound effects
 
 - **Recorded or CC0 samples** (engine, horn, item, crash and landing sounds) replacing the synthesized ones in
   `sounds.ts`; every source goes in `CREDITS.md`.
-- **3D positional sound** for AI engines and impacts, with three's `PositionalAudio`.
-- **A different horn for each driver.**
-- Remember the mute setting between visits.
 
 ## Music
 
@@ -82,10 +70,12 @@ describes what's next, not what's done.
 
 - Touch controls for phones, as `shared/input/touch.ts`.
 - Local split-screen for two players, then online multiplayer.
-- AI drivers that aim for item boxes and steer around Jelly blobs (`ai.ts`).
+- AI drivers that aim for item boxes and steer around Jelly blobs and hazards (`ai.ts`).
 
 ## Known shortcuts in the current build
 
 - The walls are an invisible line at the tyre stacks; single tyres don't collide.
 - Shadows only cover about 45 units around the player.
 - Nothing has been measured on a weak laptop or phone yet.
+- `trackSelect.ts` repeats the small `element()` helper from `hud.ts`, and `items.ts` builds its canvas texture by
+  hand instead of using `canvasTexture()`.
