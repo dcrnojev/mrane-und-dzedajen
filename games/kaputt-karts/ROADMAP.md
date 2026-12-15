@@ -35,6 +35,8 @@ what's next, not what's done.
 - **Pick the look first.** The current lighting (neutral tone mapping, bloom, sky reflections) suits a polished,
   stylized look; toon shading with outlines would be a different direction.
 - **Time of day per track**: a night variant with neon strips and emissive buildings gets the most out of bloom.
+- **Clouds read cream rather than white** in daylight; the cloud material's emissive and the bloom both push them warm
+  (`scenery.ts`, `rendering.ts`).
 
 ## Custom karts
 
@@ -54,6 +56,11 @@ what's next, not what's done.
   that `updateKart` follows, like `groundHeightAt` does for ramps.
 - **Grand Prix**: the three tracks in a row with points, and best times per track in `localStorage`.
 - **Hazard sounds and effects**: beach balls and penguins hit silently (`hazards/` has no event callback yet).
+- **Sunburn Bay neon sunset**: the Blender props already carry `window`, `lamp` and `trim` materials with their glow
+  colour set and its strength at 0 (`assets-src/sunburn_bay_props.py`). The night variant turns those up, swaps the sky
+  for a sunset gradient, darkens the sea in `props/coastTerrain.ts` and adds a turning lighthouse beam.
+- **More Sunburn Bay architecture**: arched viaducts and a small harbour below the cliffs, plus animated surf where
+  the water meets the rocks.
 
 ## Sound effects
 

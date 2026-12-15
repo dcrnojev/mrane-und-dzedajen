@@ -6,14 +6,16 @@ export const groundSize = 900;
 export interface Placement {
   /** A random spot at least `clearance` beyond the tyre walls, away from every reserved footprint and on land. */
   freeSpot(clearance: number): Vector3;
-  /** Whether a prop at (x, z) stays `clearance` beyond the tyre walls of every part of the track and off every footprint. */
+  /** Every circle reserved so far. */
+  footprints(): readonly Footprint[];
+  /** Whether a prop at (x, z) is on land, stays `clearance` beyond the tyre walls of every part of the track and off every footprint. */
   isFree(x: number, z: number, clearance: number): boolean;
   random: () => number;
   /** Keeps later props out of a circle. */
   reserve(x: number, z: number, radius: number): void;
 }
 
-interface Footprint {
+export interface Footprint {
   radius: number;
   x: number;
   z: number;
@@ -27,6 +29,7 @@ export function createPlacement(
   const footprints: Footprint[] = [];
 
   const isFree = (x: number, z: number, clearance: number) =>
+    isLand(x, z) &&
     distanceToTrack(track, x, z) > trackHalfWidth + wallDistance + clearance &&
     footprints.every(
       (footprint) =>
@@ -40,10 +43,10 @@ export function createPlacement(
         const x = (random() - 0.5) * groundSize * 0.7;
         const z = (random() - 0.5) * groundSize * 0.6;
 
-        if (isLand(x, z) && isFree(x, z, clearance))
-          return new Vector3(x, 0, z);
+        if (isFree(x, z, clearance)) return new Vector3(x, 0, z);
       }
     },
+    footprints: () => footprints,
     isFree,
     random,
     reserve(x, z, radius) {

@@ -11,7 +11,7 @@ import {
   SphereGeometry,
 } from "three";
 import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
-import { beachProps, shorelineZ } from "./props/beach";
+import { createCoastScenery } from "./props/coast";
 import { meadowProps } from "./props/meadow";
 import { createPlacement, groundSize } from "./props/placement";
 import { snowProps } from "./props/snow";
@@ -24,31 +24,30 @@ import type { TrackTheme } from "./tracks";
 const groundTileSize = 6;
 const cloudCount = 14;
 
-export function createScenery(track: Track): Group {
+export interface Scenery {
+  /** Moves whatever the scenery animates, such as the sea; call once per frame. */
+  animate(deltaSeconds: number): void;
+  root: Group;
+}
+
+export async function createScenery(track: Track): Promise<Scenery> {
   const group = new Group();
   const { theme } = track;
   const random = seededRandom(7);
-  const shoreline = theme.props === "beach" ? shorelineZ(track) : Infinity;
-  const placement = createPlacement(
-    track,
-    random,
-    (_x, z) => z < shoreline - 10,
-  );
+  let animate = (_deltaSeconds: number) => {};
 
-  group.add(ground(theme));
-  group.add(tyreWalls(track));
-  group.add(createTrackside(track, placement));
-
-  switch (theme.props) {
-    case "meadow":
-      group.add(meadowProps(placement));
-      break;
-    case "beach":
-      group.add(beachProps(track, placement));
-      break;
-    case "snow":
-      group.add(snowProps(placement));
-      break;
+  if (theme.props === "coast") {
+    const coast = await createCoastScenery(track);
+    group.add(coast.root);
+    animate = coast.animate;
+  } else {
+    const placement = createPlacement(track, random);
+    group.add(ground(theme));
+    group.add(tyreWalls(track));
+    group.add(createTrackside(track, placement));
+    group.add(
+      theme.props === "meadow" ? meadowProps(placement) : snowProps(placement),
+    );
   }
 
   for (let index = 0; index < cloudCount; index++) {
@@ -61,7 +60,7 @@ export function createScenery(track: Track): Group {
     group.add(cloud);
   }
 
-  return group;
+  return { animate, root: group };
 }
 
 function ground(theme: TrackTheme): Mesh {

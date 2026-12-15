@@ -31,8 +31,8 @@ export const meadowTheme: TrackTheme = {
   wallColors: ["#1d1d1d", "#d9342b", "#f2f2f2"],
 };
 
-export const beachTheme: TrackTheme = {
-  bannerColors: { background: "#18b6c9", text: "#fff8e1" },
+export const coastTheme: TrackTheme = {
+  bannerColors: { background: "#1d5fa8", text: "#fff8e1" },
   crowdColors: [
     "#ff6f61",
     "#ffd166",
@@ -42,22 +42,22 @@ export const beachTheme: TrackTheme = {
     "#ffffff",
   ],
   flagColors: ["#ff6f61", "#ffd166", "#18b6c9", "#06d6a0"],
-  fog: { color: "#c4ecff", far: 580, near: 190 },
+  fog: { color: "#d4ebf8", far: 900, near: 260 },
   ground: {
-    base: "#e6cf95",
-    specks: ["#f1dfb0", "#d8bd80", "#fbefcf", "#ccae72"],
+    base: "#b9b06a",
+    specks: ["#c9bd78", "#a9a35c", "#d8caa8", "#9c9862"],
   },
   hazard: "beach-balls",
-  kerbColors: ["#ff8a3d", "#fff6e0"],
-  lightGroundColor: "#d6c08a",
-  name: "Sandy beach",
-  props: "beach",
+  kerbColors: ["#d63a2f", "#f5f1e8"],
+  lightGroundColor: "#cbb88f",
+  name: "Riviera coast",
+  props: "coast",
   road: {
-    base: "#58544f",
-    specks: ["#67625b", "#4a4742", "#8a806e", "#5f5a53"],
+    base: "#55524f",
+    specks: ["#5c5955", "#4f4c49", "#625e59", "#595551"],
   },
-  roadLineColor: "#fff6e0",
-  sky: { horizon: "#c4ecff", top: "#2b98e6" },
+  roadLineColor: "#f5f1e8",
+  sky: { horizon: "#d4ebf8", top: "#2a7be2" },
   wallColors: ["#2a2a2a", "#ff6f61", "#18b6c9"],
 };
 

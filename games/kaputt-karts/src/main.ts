@@ -132,7 +132,8 @@ pauseMenu.addButton(graphicsLabel(), (button) => {
 const track = buildTrack(trackDefinition);
 const trackMeshes = createTrackMeshes(track);
 const hazards = createHazards(track);
-stage.scene.add(trackMeshes.root, createScenery(track), hazards.root);
+const scenery = await createScenery(track);
+stage.scene.add(trackMeshes.root, scenery.root, hazards.root);
 
 const sounds = createSounds();
 const items = createItems(stage.scene, track, (event, kart) => {
@@ -221,6 +222,7 @@ stage.start((deltaSeconds) => {
   items.update(karts, elapsedSeconds);
   hazards.update(karts, elapsedSeconds);
   trackMeshes.animate(deltaSeconds);
+  scenery.animate(deltaSeconds);
 
   for (const kart of karts) syncKartModel(kart, deltaSeconds, elapsedSeconds);
 

@@ -6,7 +6,7 @@ export const hazardLabels: Record<HazardKind, string> = {
 };
 
 /** Which set of trackside props `scenery.ts` plants around the track. */
-export type PropSet = "meadow" | "beach" | "snow";
+export type PropSet = "meadow" | "coast" | "snow";
 
 export interface SurfaceColors {
   base: string;

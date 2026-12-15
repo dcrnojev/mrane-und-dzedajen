@@ -238,7 +238,7 @@ export function createTrackMeshes(track: Track): TrackMeshes {
  * A flat strip following the centre line between two lateral offsets. Its UVs run 0 to 1 across the strip and one
  * texture tile per `roadTileLength` along it. With `stripeColors` its vertices alternate between the two colours.
  */
-function ribbonGeometry(
+export function ribbonGeometry(
   track: Track,
   fromLateral: number,
   toLateral: number,

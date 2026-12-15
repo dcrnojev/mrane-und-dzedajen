@@ -1,5 +1,5 @@
 import type { TrackDefinition } from "./definition";
-import { beachTheme } from "./themes";
+import { coastTheme } from "./themes";
 
 /** A long seafront straight out to a bulb-shaped loop, back along the dunes and round a hairpin. */
 export const sunburnBay: TrackDefinition = {
@@ -34,5 +34,5 @@ export const sunburnBay: TrackDefinition = {
   itemRowSpots: [0.15, 0.33, 0.58, 0.85],
   name: "Sunburn Bay",
   rampSpots: [0.1, 0.76],
-  theme: beachTheme,
+  theme: coastTheme,
 };
