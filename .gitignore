@@ -28,4 +28,5 @@ desktop.ini
 
 # Tool output
 .playwright-mcp/
+.claude/worktrees/
 coverage/
