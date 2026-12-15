@@ -220,7 +220,6 @@ stage.start((deltaSeconds) => {
   resolveKartCollisions(karts);
   items.update(karts, elapsedSeconds);
   hazards.update(karts, elapsedSeconds);
-  hazards.update(karts, elapsedSeconds);
   trackMeshes.animate(deltaSeconds);
 
   for (const kart of karts) syncKartModel(kart, deltaSeconds, elapsedSeconds);
