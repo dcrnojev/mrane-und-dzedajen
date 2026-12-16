@@ -7,49 +7,90 @@
 :root {
   --bg: #f4f1ea;
   --card: #ffffff;
-  --card-hover: #fff7ec;
-  --text: #1d1b18;
-  --muted: #5c574f;
-  --border: #ddd6c9;
-  --accent: #c9622b;
+  --text: #242233;
+  --muted: #585467;
+  --border: #292637;
+  --shadow: #292637;
+  --accent: #b74614;
+  --dots: #29263712;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #16151a;
     --card: #222129;
-    --card-hover: #2b2933;
     --text: #f1eee8;
-    --muted: #b3ada3;
-    --border: #3a3842;
+    --muted: #c3bfce;
+    --border: #585368;
+    --shadow: #09090d;
     --accent: #f08a4b;
+    --dots: #ffffff10;
   }
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
+  background: radial-gradient(var(--dots) 1px, transparent 1.2px) center / 20px 20px var(--bg);
   color: var(--text);
   font-family: system-ui, sans-serif;
 }
 
 .menu {
-  max-width: 64rem;
+  max-width: 68rem;
   margin: 0 auto;
-  padding: 3rem 1.25rem;
+  padding: clamp(1.5rem, 8vh, 6rem) clamp(1rem, 4vw, 2rem);
 }
 
 .menu-title {
-  margin: 0 0 2rem;
-  font-size: clamp(2rem, 6vw, 3.25rem);
-  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  margin: 0 0 clamp(1.75rem, 6vh, 4rem);
+  font-size: clamp(1.4rem, 7.7vw, 3.75rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.menu-title img {
+  width: 1.3em;
+  height: auto;
+  border-radius: 25%;
+  rotate: -8deg;
+  box-shadow: 0 0.06em var(--accent);
+}
+
+.menu-title em {
+  color: var(--accent);
+  font-size: 0.75em;
+}
+
+.menu-label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.menu-label::before,
+.menu-label::after {
+  content: "";
+  height: 2px;
+  background: currentColor;
+  opacity: 0.22;
+  flex: 1;
 }
 
 .menu-games {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.25rem, 3vw, 2rem);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -58,38 +99,150 @@ body {
 .menu-card {
   display: block;
   height: 100%;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 5px var(--shadow);
   background: var(--card);
   color: inherit;
   text-decoration: none;
-  transition:
-    background 120ms,
-    border-color 120ms;
+  touch-action: manipulation;
 }
 
-.menu-card:hover,
 .menu-card:focus-visible {
-  border-color: var(--accent);
-  background: var(--card-hover);
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.menu-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 32 / 17;
+  object-fit: cover;
+  border-bottom: 2px solid var(--border);
+}
+
+.menu-details {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
 }
 
 .menu-card h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.menu-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: #ff914c;
+  color: #242233;
+  font-weight: 800;
+}
+
+.menu-play::before {
+  content: "";
+  border-block: 0.36em solid transparent;
+  border-left: 0.55em solid;
 }
 
 .menu-card p {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--muted);
+  line-height: 1.5;
 }
 
 .menu-card .menu-card-authors {
-  margin-top: 0.75rem;
   font-size: 0.875rem;
 }
 
 .menu-empty {
   color: var(--muted);
+}
+
+@media (hover: hover) {
+  .menu-card:hover .menu-play {
+    background: #ffb374;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-card {
+    transition: translate 130ms;
+  }
+
+  @media (hover: hover) {
+    .menu-card:hover {
+      translate: 0 -4px;
+    }
+  }
+
+  .menu-card:active {
+    translate: 0 3px;
+  }
+}
+
+@media (max-width: 42rem) and (orientation: portrait), (max-width: 34rem) {
+  .menu {
+    max-width: 32rem;
+    padding-block: 1.75rem;
+  }
+
+  .menu-games {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 42rem), (max-height: 30rem) {
+  .menu-title {
+    margin-bottom: 1.25rem;
+    font-size: min(7.7vw, 2.4rem);
+  }
+
+  .menu-card p,
+  .menu-play {
+    font-size: 0.9rem;
+  }
+
+  .menu-play {
+    padding: 0.4rem 0.75rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 30rem) {
+  .menu {
+    padding-block: 4dvh;
+  }
+
+  .menu-title {
+    font-size: 8dvh;
+    margin-bottom: 4dvh;
+  }
+
+  .menu-label {
+    display: none;
+  }
+
+  .menu-card img {
+    max-height: 42dvh;
+  }
+
+  .menu-details {
+    gap: 0.35rem;
+    padding: 0.75rem;
+  }
+
+  .menu-card p {
+    line-height: 1.3;
+  }
 }

@@ -12,8 +12,12 @@
   </head>
   <body>
     <main class="menu">
-      <h1 class="menu-title">Mrane und Dzedajen</h1>
-      <ul class="menu-games" id="games"></ul>
+      <h1 class="menu-title">
+        <img src="/icon-192.png" alt="" width="72" height="72" />
+        <span>Mrane <em>und</em> Dzedajen</span>
+      </h1>
+      <p class="menu-label" id="choose">Choose a game</p>
+      <ul class="menu-games" id="games" aria-labelledby="choose"></ul>
     </main>
     <script type="module" src="./menu/main.ts"></script>
   </body>
