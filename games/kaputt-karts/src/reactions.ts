@@ -17,9 +17,7 @@ export function createReactions(context: AudioContext, output: AudioNode) {
   }
 
   for (const url of [firstUrl, secondUrl, thirdUrl]) {
-    void load(url).catch((error: unknown) =>
-      console.warn("Could not load kart reaction", url, error),
-    );
+    void load(url).catch((error: unknown) => console.warn("Could not load kart reaction", url, error));
   }
 
   return () => {
@@ -27,8 +25,7 @@ export function createReactions(context: AudioContext, output: AudioNode) {
     if (now < nextAllowed || context.state !== "running") return;
 
     const choices = clips.filter((clip) => clip !== previous);
-    const clip =
-      choices[Math.floor(Math.random() * choices.length)] ?? clips[0];
+    const clip = choices[Math.floor(Math.random() * choices.length)] ?? clips[0];
     if (!clip) return;
 
     const source = context.createBufferSource();

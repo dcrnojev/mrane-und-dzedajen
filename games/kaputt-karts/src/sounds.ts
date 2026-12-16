@@ -91,34 +91,16 @@ const note = (
 /** One per kart in roster order; the fifth, the original two-tone horn, is the player's slot in the roster. */
 const horns: readonly Horn[] = [
   // Squeaky double meep.
-  [
-    note("square", [880, 900], 0.12, 0.07),
-    note("square", [880, 900], 0.14, 0.07, 0.17),
-  ],
+  [note("square", [880, 900], 0.12, 0.07), note("square", [880, 900], 0.14, 0.07, 0.17)],
   // Wobbly, like a bent kazoo.
-  [
-    note("triangle", [330, 310], 0.6, 0.2, 0, 9),
-    note("sine", [495, 465], 0.6, 0.1, 0, 9),
-  ],
+  [note("triangle", [330, 310], 0.6, 0.2, 0, 9), note("sine", [495, 465], 0.6, 0.1, 0, 9)],
   // Low brass parp.
-  [
-    note("sawtooth", [147, 140], 0.5, 0.09),
-    note("sawtooth", [185, 176], 0.5, 0.07),
-  ],
+  [note("sawtooth", [147, 140], 0.5, 0.09), note("sawtooth", [185, 176], 0.5, 0.07)],
   // Goose honk, twice.
-  [
-    note("sawtooth", [560, 400], 0.18, 0.09),
-    note("sawtooth", [580, 410], 0.22, 0.09, 0.24),
-  ],
-  [
-    note("square", [392, 392], 0.35, 0.12),
-    note("square", [494, 494], 0.35, 0.1),
-  ],
+  [note("sawtooth", [560, 400], 0.18, 0.09), note("sawtooth", [580, 410], 0.22, 0.09, 0.24)],
+  [note("square", [392, 392], 0.35, 0.12), note("square", [494, 494], 0.35, 0.1)],
   // Ship's foghorn.
-  [
-    note("sawtooth", [98, 95], 0.9, 0.12),
-    note("sawtooth", [147, 143], 0.9, 0.08),
-  ],
+  [note("sawtooth", [98, 95], 0.9, 0.12), note("sawtooth", [147, 143], 0.9, 0.08)],
 ];
 
 /** Browsers only allow audio after a key press or click. */
@@ -133,8 +115,7 @@ export function createSounds(): Sounds {
   let muted = localStorage.getItem(mutedStorageKey) === "true";
   let lowEngine = localStorage.getItem(engineStorageKey) !== "Full";
   const savedMusic = localStorage.getItem(musicStorageKey);
-  let musicLevel: keyof typeof musicLevels =
-    savedMusic === "Soft" || savedMusic === "Off" ? savedMusic : "On";
+  let musicLevel: keyof typeof musicLevels = savedMusic === "Soft" || savedMusic === "Off" ? savedMusic : "On";
   let musicStyle: PropSet | undefined;
   let music: ReturnType<typeof createMusic> | undefined;
   let playReaction: (() => void) | undefined;
@@ -148,8 +129,7 @@ export function createSounds(): Sounds {
 
   const level = () => (muted || paused || document.hidden ? 0 : masterVolume);
   function refreshLevel() {
-    if (master && context)
-      master.gain.setTargetAtTime(level(), context.currentTime, 0.008);
+    if (master && context) master.gain.setTargetAtTime(level(), context.currentTime, 0.008);
   }
   document.addEventListener("visibilitychange", refreshLevel);
   const unlock = () => {
@@ -181,8 +161,7 @@ export function createSounds(): Sounds {
   window.addEventListener("pointerdown", unlock);
 
   const react = (kart: Kart) => {
-    if (kart.isPlayer && kart.finishSeconds === null && level() > 0)
-      playReaction?.();
+    if (kart.isPlayer && kart.finishSeconds === null && level() > 0) playReaction?.();
   };
 
   /** Where a sound about `kart` should go: straight out for the player, through a panner at its spot otherwise. */
@@ -206,14 +185,7 @@ export function createSounds(): Sounds {
   const play = (notes: readonly Note[], destination: AudioNode | null) => {
     if (!context || !destination) return;
 
-    for (const {
-      delaySeconds,
-      durationSeconds,
-      frequencies,
-      type,
-      vibratoHz,
-      volume,
-    } of notes) {
+    for (const { delaySeconds, durationSeconds, frequencies, type, vibratoHz, volume } of notes) {
       const start = context.currentTime + delaySeconds;
       const end = start + durationSeconds;
       const gain = context.createGain();
@@ -225,10 +197,7 @@ export function createSounds(): Sounds {
       oscillator.type = type;
       oscillator.frequency.setValueAtTime(frequencies[0] ?? 440, start);
       frequencies.slice(1).forEach((frequency, index) => {
-        oscillator.frequency.linearRampToValueAtTime(
-          frequency,
-          start + (durationSeconds * (index + 1)) / (frequencies.length - 1),
-        );
+        oscillator.frequency.linearRampToValueAtTime(frequency, start + (durationSeconds * (index + 1)) / (frequencies.length - 1));
       });
 
       if (vibratoHz > 0) {
@@ -255,12 +224,7 @@ export function createSounds(): Sounds {
     destination: AudioNode | null = master,
   ) => play([note(type, frequencies, durationSeconds, volume)], destination);
 
-  const noise = (
-    durationSeconds: number,
-    volume: number,
-    cutoff: number,
-    destination: AudioNode | null = master,
-  ) => {
+  const noise = (durationSeconds: number, volume: number, cutoff: number, destination: AudioNode | null = master) => {
     if (!context || !noiseBuffer || !destination) return;
 
     const now = context.currentTime;
@@ -294,19 +258,9 @@ export function createSounds(): Sounds {
   const voiceFor = (kart: Kart): KartVoice | null => {
     const existing = voices.get(kart);
 
-    if (
-      existing ||
-      !context ||
-      !master ||
-      !screechNoise ||
-      !noiseBuffer ||
-      !exhaust
-    )
-      return existing ?? null;
+    if (existing || !context || !master || !screechNoise || !noiseBuffer || !exhaust) return existing ?? null;
 
-    const panner = kart.isPlayer
-      ? null
-      : new PannerNode(context, pannerSettings);
+    const panner = kart.isPlayer ? null : new PannerNode(context, pannerSettings);
     const output = panner ?? master;
     panner?.connect(master);
 
@@ -320,14 +274,7 @@ export function createSounds(): Sounds {
 
     const pitch = kart.isPlayer ? 1 : 0.84 + voices.size * 0.06;
     const voice: KartVoice = {
-      engine: startEngine(
-        context,
-        output,
-        exhaust,
-        noiseBuffer,
-        pitch,
-        kart.isPlayer,
-      ),
+      engine: startEngine(context, output, exhaust, noiseBuffer, pitch, kart.isPlayer),
       tier: 0,
       panner,
       screech: { filter, gain },
@@ -358,15 +305,10 @@ export function createSounds(): Sounds {
     const slip = Math.abs(state.lateralSlip);
     const skid = (slip - screechSlip) / (fullScreechSlip - screechSlip);
     const drift = kart.driftDirection ? 0.44 + 0.09 * tier : 0;
-    const screech =
-      state.onGround && !state.offRoad ? Math.min(1, Math.max(drift, skid)) : 0;
+    const screech = state.onGround && !state.offRoad ? Math.min(1, Math.max(drift, skid)) : 0;
     const volume = kart.isPlayer ? screechVolume : screechVolume * 0.45;
     voice.screech.gain.gain.setTargetAtTime(screech * volume, now, 0.04);
-    voice.screech.filter.frequency.setTargetAtTime(
-      900 + screech * 850 + 95 * Math.sin(now * 28),
-      now,
-      0.035,
-    );
+    voice.screech.filter.frequency.setTargetAtTime(900 + screech * 850 + 95 * Math.sin(now * 28), now, 0.035);
   };
 
   const placeListener = (camera: Camera) => {
@@ -389,19 +331,8 @@ export function createSounds(): Sounds {
       listener.upY.value = listenerUp.y;
       listener.upZ.value = listenerUp.z;
     } else {
-      listener.setPosition(
-        listenerPosition.x,
-        listenerPosition.y,
-        listenerPosition.z,
-      );
-      listener.setOrientation(
-        listenerForward.x,
-        listenerForward.y,
-        listenerForward.z,
-        listenerUp.x,
-        listenerUp.y,
-        listenerUp.z,
-      );
+      listener.setPosition(listenerPosition.x, listenerPosition.y, listenerPosition.z);
+      listener.setOrientation(listenerForward.x, listenerForward.y, listenerForward.z, listenerUp.x, listenerUp.y, listenerUp.z);
     }
   };
 
@@ -431,8 +362,7 @@ export function createSounds(): Sounds {
 
     musicLevel: () => musicLevel,
     cycleMusicLevel() {
-      musicLevel =
-        musicLevel === "On" ? "Soft" : musicLevel === "Soft" ? "Off" : "On";
+      musicLevel = musicLevel === "On" ? "Soft" : musicLevel === "Soft" ? "Off" : "On";
       localStorage.setItem(musicStorageKey, musicLevel);
     },
 
@@ -533,15 +463,10 @@ export function createSounds(): Sounds {
 }
 
 function createNoiseBuffer(context: AudioContext): AudioBuffer {
-  const buffer = context.createBuffer(
-    1,
-    context.sampleRate * 2,
-    context.sampleRate,
-  );
+  const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
   const data = buffer.getChannelData(0);
 
-  for (let index = 0; index < data.length; index++)
-    data[index] = Math.random() * 2 - 1;
+  for (let index = 0; index < data.length; index++) data[index] = Math.random() * 2 - 1;
 
   return buffer;
 }

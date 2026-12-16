@@ -3,10 +3,7 @@ import type { MenuInput } from "./input";
 
 export interface PauseMenu {
   /** Adds a row above Menu, such as a settings toggle; returns the button so the caller can relabel it. */
-  addButton(
-    label: string,
-    onSelect: (button: HTMLButtonElement) => void,
-  ): HTMLButtonElement;
+  addButton(label: string, onSelect: (button: HTMLButtonElement) => void): HTMLButtonElement;
   isOpen(): boolean;
   /** Moves focus and presses rows from gamepad input; call every frame while open. */
   navigate(menu: MenuInput): void;
@@ -48,23 +45,15 @@ export function createPauseMenu(): PauseMenu {
     // Leaving focus on a hidden button would let Space or Enter press it mid-race.
     const focused = document.activeElement;
 
-    if (focused instanceof HTMLElement && overlay.contains(focused))
-      focused.blur();
+    if (focused instanceof HTMLElement && overlay.contains(focused)) focused.blur();
   };
 
-  const focusableRows = () => [
-    ...rows.querySelectorAll<HTMLElement>("button, a"),
-  ];
+  const focusableRows = () => [...rows.querySelectorAll<HTMLElement>("button, a")];
 
   const moveFocus = (step: number) => {
     const focusables = focusableRows();
-    const current = focusables.findIndex(
-      (row) => row === document.activeElement,
-    );
-    const next =
-      current === -1
-        ? 0
-        : (current + step + focusables.length) % focusables.length;
+    const current = focusables.findIndex((row) => row === document.activeElement);
+    const next = current === -1 ? 0 : (current + step + focusables.length) % focusables.length;
     focusables[next]?.focus();
   };
 
@@ -73,10 +62,7 @@ export function createPauseMenu(): PauseMenu {
   menuLink.textContent = "Menu";
   rows.appendChild(menuLink);
 
-  const addButton = (
-    label: string,
-    onSelect: (button: HTMLButtonElement) => void,
-  ) => {
+  const addButton = (label: string, onSelect: (button: HTMLButtonElement) => void) => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
@@ -104,9 +90,7 @@ export function createPauseMenu(): PauseMenu {
       if (menu.move !== 0) moveFocus(menu.move);
 
       if (menu.confirm) {
-        const focused = focusableRows().find(
-          (row) => row === document.activeElement,
-        );
+        const focused = focusableRows().find((row) => row === document.activeElement);
 
         if (focused) focused.click();
         else moveFocus(0);

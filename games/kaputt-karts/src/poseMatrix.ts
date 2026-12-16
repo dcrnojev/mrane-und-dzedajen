@@ -21,8 +21,7 @@ export function poseMatrix(pose: Pose, target = new Matrix4()): Matrix4 {
   quaternion.setFromEuler(euler);
   position.set(...pose.position);
 
-  if (typeof pose.scale === "number" || pose.scale === undefined)
-    scale.setScalar(pose.scale ?? 1);
+  if (typeof pose.scale === "number" || pose.scale === undefined) scale.setScalar(pose.scale ?? 1);
   else scale.set(...pose.scale);
 
   return target.compose(position, quaternion, scale);

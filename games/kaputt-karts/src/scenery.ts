@@ -45,18 +45,12 @@ export async function createScenery(track: Track): Promise<Scenery> {
     group.add(ground(theme));
     group.add(tyreWalls(track));
     group.add(createTrackside(track, placement));
-    group.add(
-      theme.props === "meadow" ? meadowProps(placement) : snowProps(placement),
-    );
+    group.add(theme.props === "meadow" ? meadowProps(placement) : snowProps(placement));
   }
 
   for (let index = 0; index < cloudCount; index++) {
     const cloud = puffyCloud(random);
-    cloud.position.set(
-      (random() - 0.5) * 700,
-      60 + random() * 40,
-      (random() - 0.5) * 600,
-    );
+    cloud.position.set((random() - 0.5) * 700, 60 + random() * 40, (random() - 0.5) * 600);
     group.add(cloud);
   }
 
@@ -64,18 +58,13 @@ export async function createScenery(track: Track): Promise<Scenery> {
 }
 
 function ground(theme: TrackTheme): Mesh {
-  const texture = canvasTexture(256, 256, (context) =>
-    paintSpeckledSurface(context, theme.ground, 2600, 7, seededRandom(5)),
-  );
+  const texture = canvasTexture(256, 256, (context) => paintSpeckledSurface(context, theme.ground, 2600, 7, seededRandom(5)));
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
   texture.repeat.setScalar(groundSize / groundTileSize);
   texture.anisotropy = 8;
 
-  const mesh = new Mesh(
-    new PlaneGeometry(groundSize, groundSize),
-    new MeshStandardMaterial({ map: texture, roughness: 1 }),
-  );
+  const mesh = new Mesh(new PlaneGeometry(groundSize, groundSize), new MeshStandardMaterial({ map: texture, roughness: 1 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;
   return mesh;
@@ -84,40 +73,21 @@ function ground(theme: TrackTheme): Mesh {
 function tyreWalls(track: Track): InstancedMesh {
   const spacing = Math.max(1, Math.round(2 * track.samplesPerUnit));
   const count = Math.floor(track.sampleCount / spacing) * 2;
-  const tyres = new InstancedMesh(
-    new CylinderGeometry(0.9, 0.9, 1.3, 12),
-    new MeshStandardMaterial({ roughness: 0.9 }),
-    count,
-  );
+  const tyres = new InstancedMesh(new CylinderGeometry(0.9, 0.9, 1.3, 12), new MeshStandardMaterial({ roughness: 0.9 }), count);
   const matrix = new Matrix4();
-  const [plain, firstAccent, secondAccent] = track.theme.wallColors.map(
-    (hex) => new Color(hex),
-  );
+  const [plain, firstAccent, secondAccent] = track.theme.wallColors.map((hex) => new Color(hex));
   let instance = 0;
 
-  for (
-    let index = 0;
-    index + spacing <= track.sampleCount && instance < count;
-    index += spacing
-  ) {
+  for (let index = 0; index + spacing <= track.sampleCount && instance < count; index += spacing) {
     const sample = track.samples[index];
 
     if (!sample) continue;
 
     for (const side of [-1, 1]) {
       const lateral = side * (trackHalfWidth + wallDistance + 0.9);
-      matrix.makeTranslation(
-        sample.point.x + sample.right.x * lateral,
-        0.65,
-        sample.point.z + sample.right.z * lateral,
-      );
+      matrix.makeTranslation(sample.point.x + sample.right.x * lateral, 0.65, sample.point.z + sample.right.z * lateral);
       tyres.setMatrixAt(instance, matrix);
-      const color =
-        (index / spacing) % 4 !== 0
-          ? plain
-          : instance % 2 === 0
-            ? firstAccent
-            : secondAccent;
+      const color = (index / spacing) % 4 !== 0 ? plain : instance % 2 === 0 ? firstAccent : secondAccent;
 
       if (color) tyres.setColorAt(instance, color);
 
@@ -141,10 +111,7 @@ function puffyCloud(random: () => number): Group {
   });
 
   for (let puff = 0; puff < 5; puff++) {
-    const mesh = new Mesh(
-      new SphereGeometry(6 + random() * 5, 12, 10),
-      material,
-    );
+    const mesh = new Mesh(new SphereGeometry(6 + random() * 5, 12, 10), material);
     mesh.position.set(puff * 8 - 16, random() * 3, (random() - 0.5) * 8);
     cloud.add(mesh);
   }

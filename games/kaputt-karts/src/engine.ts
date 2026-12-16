@@ -10,19 +10,13 @@ const firingBanks = [0, 1, 1, 0, 1, 0, 0, 1];
 const referenceHz = 160;
 
 export function createExhaust(context: AudioContext): AudioBuffer {
-  const buffer = context.createBuffer(
-    1,
-    context.sampleRate * 2,
-    context.sampleRate,
-  );
+  const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
   const samples = buffer.getChannelData(0);
   const period = buffer.sampleRate / referenceHz;
   for (let pulse = 0; pulse < referenceHz * buffer.duration; pulse++) {
     const farBank = firingBanks[pulse % firingBanks.length] === 1;
     const wobble = 0.065 * Math.sin((pulse * Math.PI) / 16);
-    const start = Math.round(
-      (pulse + (farBank ? 0.21 : 0) + wobble + Math.random() * 0.06) * period,
-    );
+    const start = Math.round((pulse + (farBank ? 0.21 : 0) + wobble + Math.random() * 0.06) * period);
     const force = (farBank ? 0.48 : 1) * (0.8 + Math.random() * 0.4);
     for (let i = 0; i < period * 3; i++) {
       const t = i / period;
@@ -32,8 +26,7 @@ export function createExhaust(context: AudioContext): AudioBuffer {
       const rasp = (Math.random() - 0.5) * Math.exp(-3.2 * t);
       // Wrap the tail onto the first cycle so the loop joins cleanly.
       const index = (start + i) % samples.length;
-      samples[index] =
-        (samples[index] ?? 0) + force * (thump + 0.94 * bark + rasp);
+      samples[index] = (samples[index] ?? 0) + force * (thump + 0.94 * bark + rasp);
     }
   }
   // Saturate the overlapping exhaust pulses before filtering for throttle.
@@ -59,12 +52,7 @@ export function startEngine(
   mix.gain.value = isPlayer ? 1 : 0.32;
   mix.connect(output);
 
-  function layer(
-    buffer: AudioBuffer,
-    type: BiquadFilterType,
-    resonance: number,
-    destination: AudioNode = mix,
-  ) {
+  function layer(buffer: AudioBuffer, type: BiquadFilterType, resonance: number, destination: AudioNode = mix) {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -98,10 +86,7 @@ export function startEngine(
       const now = context.currentTime;
       const speed = forwardSpeed(kart);
       const boosting = kart.boostSeconds > 0;
-      const gas =
-        kart.spinSeconds > 0
-          ? 0
-          : Math.max(0, speed < -1 ? -throttle : throttle);
+      const gas = kart.spinSeconds > 0 ? 0 : Math.max(0, speed < -1 ? -throttle : throttle);
       const load = boosting ? 1 : gas;
       const airborne = isAirborne(kart);
       if (!airborne) {
@@ -122,44 +107,25 @@ export function startEngine(
         steadySpeed = speed;
         steadySince = now;
         // Lifting off shouldn't raise the revs. Stay in overdrive until the next shift.
-        cruising =
-          cruising && canCruise && gas === 0 && gear === gearRatios.length - 1;
+        cruising = cruising && canCruise && gas === 0 && gear === gearRatios.length - 1;
       } else {
         cruising = now - steadySince >= 0.8;
       }
 
       const level = cruising ? volume * 0.63 : volume; // -4 dB
       const bite = cruising ? 0.5 + 0.04 * Math.sin(now * 3 + pitch) : 1;
-      const wheelHz =
-        speed < 0 ? Math.min(-speed * 3, 40) : speed * (gearRatios[gear] ?? 1);
+      const wheelHz = speed < 0 ? Math.min(-speed * 3, 40) : speed * (gearRatios[gear] ?? 1);
       const spinUp = airborne ? 57 : 11;
-      const firingHz = Math.min(
-        360,
-        56 +
-          3.8 *
-            (Math.max(wheelHz, spinUp * load) + 5 * load + (boosting ? 9 : 0)),
-      );
+      const firingHz = Math.min(360, 56 + 3.8 * (Math.max(wheelHz, spinUp * load) + 5 * load + (boosting ? 9 : 0)));
       motor.source.playbackRate.setTargetAtTime(
         (firingHz * pitch * (cruising ? 0.82 : 1)) / referenceHz,
         now,
         cruising ? 0.16 : shifting ? 0.03 : 0.07,
       );
-      motor.filter.frequency.setTargetAtTime(
-        340 + firingHz * 1.6 + load * 2300 * bite,
-        now,
-        0.045,
-      );
-      motor.gain.setTargetAtTime(
-        level * (shifting ? 0.17 : 0.19 + 0.37 * load),
-        now,
-        cruising && gas > 0 ? 0.13 : 0.025,
-      );
+      motor.filter.frequency.setTargetAtTime(340 + firingHz * 1.6 + load * 2300 * bite, now, 0.045);
+      motor.gain.setTargetAtTime(level * (shifting ? 0.17 : 0.19 + 0.37 * load), now, cruising && gas > 0 ? 0.13 : 0.025);
       intake.filter.frequency.setTargetAtTime(150 + firingHz * 1.6, now, 0.055);
-      intake.gain.setTargetAtTime(
-        level * (shifting ? 0.025 : load * 0.25),
-        now,
-        0.04,
-      );
+      intake.gain.setTargetAtTime(level * (shifting ? 0.025 : load * 0.25), now, 0.04);
 
       // The short blast leads into a sustained air rush for pads, items and drift boosts.
       if (boosting && !wasBoosting) {

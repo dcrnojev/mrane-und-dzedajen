@@ -67,8 +67,7 @@ export function buildTrack(definition: TrackDefinition): Track {
   });
 
   const length = curve.getLength();
-  const toIndex = (fraction: number) =>
-    Math.round(fraction * sampleCount) % sampleCount;
+  const toIndex = (fraction: number) => Math.round(fraction * sampleCount) % sampleCount;
 
   return {
     boostPads: definition.boostPadSpots.map((spot) => ({
@@ -95,11 +94,7 @@ export function wrapIndex(track: Track, index: number): number {
 }
 
 /** Nearest sample to `position`, searched around `hintIndex`, the kart's index on the previous frame. */
-export function findNearestIndex(
-  track: Track,
-  position: Vector3,
-  hintIndex: number,
-): number {
+export function findNearestIndex(track: Track, position: Vector3, hintIndex: number): number {
   const searchRadius = 80;
   let nearestIndex = hintIndex;
   let nearestDistance = Infinity;
@@ -119,30 +114,16 @@ export function findNearestIndex(
 }
 
 /** Signed distance from the centre line: positive to the right. */
-export function lateralOffset(
-  track: Track,
-  position: Vector3,
-  index: number,
-): number {
+export function lateralOffset(track: Track, position: Vector3, index: number): number {
   const sample = track.samples[index]!;
-  return (
-    (position.x - sample.point.x) * sample.right.x +
-    (position.z - sample.point.z) * sample.right.z
-  );
+  return (position.x - sample.point.x) * sample.right.x + (position.z - sample.point.z) * sample.right.z;
 }
 
 /** Whether moving forward from `fromIndex` to `toIndex` passed over `targetIndex`. */
-export function passedIndex(
-  track: Track,
-  fromIndex: number,
-  toIndex: number,
-  targetIndex: number,
-): boolean {
+export function passedIndex(track: Track, fromIndex: number, toIndex: number, targetIndex: number): boolean {
   const travelled = wrapIndex(track, toIndex - fromIndex);
   const toTarget = wrapIndex(track, targetIndex - fromIndex);
-  return (
-    travelled < track.sampleCount / 2 && toTarget > 0 && toTarget <= travelled
-  );
+  return travelled < track.sampleCount / 2 && toTarget > 0 && toTarget <= travelled;
 }
 
 export interface TrackMeshes {
@@ -163,22 +144,13 @@ export function createTrackMeshes(track: Track): TrackMeshes {
   road.receiveShadow = true;
   group.add(road);
 
-  const kerbColors = [
-    new Color(theme.kerbColors[0]),
-    new Color(theme.kerbColors[1]),
-  ] as const;
+  const kerbColors = [new Color(theme.kerbColors[0]), new Color(theme.kerbColors[1])] as const;
 
   for (const side of [-1, 1]) {
     const inner = side * trackHalfWidth;
     const outer = side * (trackHalfWidth + 1.2);
     const kerb = new Mesh(
-      ribbonGeometry(
-        track,
-        Math.min(inner, outer),
-        Math.max(inner, outer),
-        0.04,
-        kerbColors,
-      ),
+      ribbonGeometry(track, Math.min(inner, outer), Math.max(inner, outer), 0.04, kerbColors),
       new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
     );
     kerb.receiveShadow = true;
@@ -210,14 +182,8 @@ export function createTrackMeshes(track: Track): TrackMeshes {
 
   for (const rampIndex of track.rampIndexes) {
     const sample = sampleAt(track, rampIndex);
-    const ramp = new Mesh(
-      new BoxGeometry(trackHalfWidth * 2 - 2, 0.3, 5),
-      rampMaterial,
-    );
-    ramp.position
-      .copy(sample.point)
-      .addScaledVector(sample.forward, -1.5)
-      .setY(0.55);
+    const ramp = new Mesh(new BoxGeometry(trackHalfWidth * 2 - 2, 0.3, 5), rampMaterial);
+    ramp.position.copy(sample.point).addScaledVector(sample.forward, -1.5).setY(0.55);
     ramp.rotation.order = "YXZ";
     ramp.rotation.y = Math.atan2(sample.forward.x, sample.forward.z);
     ramp.rotation.x = -0.22;
@@ -260,19 +226,12 @@ export function ribbonGeometry(
       [0, fromLateral],
       [1, toLateral],
     ] as const) {
-      positions.push(
-        sample.point.x + sample.right.x * lateral,
-        height,
-        sample.point.z + sample.right.z * lateral,
-      );
+      positions.push(sample.point.x + sample.right.x * lateral, height, sample.point.z + sample.right.z * lateral);
       uvs.push(u, along);
     }
 
     if (stripeColors) {
-      const stripe =
-        stripeColors[
-          Math.floor(index / track.samplesPerUnit / stripeLength) % 2
-        ] ?? stripeColors[0];
+      const stripe = stripeColors[Math.floor(index / track.samplesPerUnit / stripeLength) % 2] ?? stripeColors[0];
       colors.push(stripe.r, stripe.g, stripe.b, stripe.r, stripe.g, stripe.b);
     }
 
@@ -286,8 +245,7 @@ export function ribbonGeometry(
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
 
-  if (stripeColors)
-    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  if (stripeColors) geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
 
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
@@ -304,12 +262,7 @@ function asphaltTexture(theme: TrackTheme): CanvasTexture {
     context.fillStyle = theme.roadLineColor;
 
     for (const edge of [0.5, trackHalfWidth * 2 - 0.85]) {
-      context.fillRect(
-        edge * pixelsPerUnitAcross,
-        0,
-        0.35 * pixelsPerUnitAcross,
-        512,
-      );
+      context.fillRect(edge * pixelsPerUnitAcross, 0, 0.35 * pixelsPerUnitAcross, 512);
     }
 
     const dashWidth = 0.3 * pixelsPerUnitAcross;
@@ -326,16 +279,8 @@ function asphaltTexture(theme: TrackTheme): CanvasTexture {
   return texture;
 }
 
-function placeFlat(
-  mesh: Mesh,
-  sample: TrackSample,
-  lateral: number,
-  height: number,
-): void {
-  mesh.position
-    .copy(sample.point)
-    .addScaledVector(sample.right, lateral)
-    .setY(height);
+function placeFlat(mesh: Mesh, sample: TrackSample, lateral: number, height: number): void {
+  mesh.position.copy(sample.point).addScaledVector(sample.right, lateral).setY(height);
   mesh.rotation.order = "YXZ";
   // A plane's texture top would face backwards after laying it flat; the half turn points it along the track.
   mesh.rotation.y = Math.atan2(sample.forward.x, sample.forward.z) + Math.PI;
@@ -354,10 +299,7 @@ function startLine(track: Track): Mesh {
     }
   });
 
-  const mesh = new Mesh(
-    new PlaneGeometry(trackHalfWidth * 2, 2.25),
-    new MeshStandardMaterial({ map: texture }),
-  );
+  const mesh = new Mesh(new PlaneGeometry(trackHalfWidth * 2, 2.25), new MeshStandardMaterial({ map: texture }));
   placeFlat(mesh, sampleAt(track, 0), 0, 0.05);
   mesh.receiveShadow = true;
   return mesh;

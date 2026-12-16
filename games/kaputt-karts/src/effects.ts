@@ -1,13 +1,4 @@
-import {
-  Color,
-  ExtrudeGeometry,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  Shape,
-  Vector3,
-  type Scene,
-} from "three";
+import { Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, Shape, Vector3, type Scene } from "three";
 import type { ItemEvent } from "./items";
 import { baseTopSpeed, driftTier, type Kart } from "./kart";
 import type { KartState, KartWatch } from "./kartWatch";
@@ -53,15 +44,7 @@ const finishCannons: readonly WheelSpot[] = [
 const finishFountainSeconds = 2.6;
 const finishConfettiPerSecond = 70;
 
-const confettiColors = [
-  "#ff4757",
-  "#ffa502",
-  "#fff200",
-  "#2ed573",
-  "#1e90ff",
-  "#a55eea",
-  "#ff6bcb",
-].map((hex) => new Color(hex));
+const confettiColors = ["#ff4757", "#ffa502", "#fff200", "#2ed573", "#1e90ff", "#a55eea", "#ff6bcb"].map((hex) => new Color(hex));
 
 const dirtDust: ParticleStyle = {
   alpha: 0.55,
@@ -118,11 +101,7 @@ const sparks: ParticleStyle = {
 const sparksPerWheelPerSecond = 32;
 
 /** Spark colour per mini-turbo tier, so the player sees the charge grow: blue, then orange, then pink. */
-const driftSparksByTier: readonly ParticleStyle[] = [
-  "#5ab4ff",
-  "#ff9a1f",
-  "#ff4fd8",
-].map((color) => ({
+const driftSparksByTier: readonly ParticleStyle[] = ["#5ab4ff", "#ff9a1f", "#ff4fd8"].map((color) => ({
   alpha: 1,
   colors: [new Color("#ffffff"), new Color(color)],
   drag: 2,
@@ -220,10 +199,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   ];
 
   for (const kart of watch.karts) {
-    const stars = Array.from(
-      { length: 3 },
-      () => new Mesh(starShape, starMaterials),
-    );
+    const stars = Array.from({ length: 3 }, () => new Mesh(starShape, starMaterials));
     root.add(...stars);
     const rearWheels = kart.model.wheels
       .filter((wheel) => wheel.position.z < 0)
@@ -249,8 +225,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   let finishFountainLeft = 0;
   let finishConfettiDebt = 0;
 
-  const placeOnKart = (kart: Kart, spot: WheelSpot, height: number) =>
-    kart.model.frame.localToWorld(position.set(spot.x, height, spot.z));
+  const placeOnKart = (kart: Kart, spot: WheelSpot, height: number) => kart.model.frame.localToWorld(position.set(spot.x, height, spot.z));
 
   const randomDirection = (target: Vector3) => {
     const y = Math.random() * 2 - 1;
@@ -279,24 +254,11 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
     }
   };
 
-  const dustRing = (
-    kart: Kart,
-    count: number,
-    speed: number,
-    scale: number,
-  ) => {
+  const dustRing = (kart: Kart, count: number, speed: number, scale: number) => {
     for (let index = 0; index < count; index++) {
       const angle = (index / count) * Math.PI * 2 + Math.random() * 0.4;
-      position.set(
-        kart.position.x + Math.cos(angle) * 1.2,
-        kart.position.y + 0.25,
-        kart.position.z + Math.sin(angle) * 1.2,
-      );
-      velocity.set(
-        Math.cos(angle) * speed + kart.velocity.x * 0.3,
-        0.6 + Math.random(),
-        Math.sin(angle) * speed + kart.velocity.z * 0.3,
-      );
+      position.set(kart.position.x + Math.cos(angle) * 1.2, kart.position.y + 0.25, kart.position.z + Math.sin(angle) * 1.2);
+      velocity.set(Math.cos(angle) * speed + kart.velocity.x * 0.3, 0.6 + Math.random(), Math.sin(angle) * speed + kart.velocity.z * 0.3);
       soft.spawn(landingDust, position, velocity, scale);
     }
   };
@@ -304,9 +266,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   const exhaustFlames = (kart: Kart, count: number, speed: number) => {
     const { exhausts } = kart.model;
     kart.model.frame.updateWorldMatrix(true, false);
-    const back = exhaustDirection
-      .set(0, 0, -1)
-      .transformDirection(kart.model.frame.matrixWorld);
+    const back = exhaustDirection.set(0, 0, -1).transformDirection(kart.model.frame.matrixWorld);
 
     for (let index = 0; index < count; index++) {
       const nozzle = exhausts[index % exhausts.length];
@@ -323,12 +283,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
     }
   };
 
-  const emitFromWheels = (
-    kart: Kart,
-    spots: readonly WheelSpot[],
-    style: ParticleStyle,
-    count: number,
-  ) => {
+  const emitFromWheels = (kart: Kart, spots: readonly WheelSpot[], style: ParticleStyle, count: number) => {
     for (let index = 0; index < count; index++) {
       const spot = spots[Math.floor(Math.random() * spots.length)];
 
@@ -354,8 +309,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
       star.visible = kart.starSeconds > 0;
       if (!star.visible) return;
 
-      const angle =
-        nowSeconds * 3.6 + (index * 2 * Math.PI) / emitter.stars.length;
+      const angle = nowSeconds * 3.6 + (index * 2 * Math.PI) / emitter.stars.length;
       star.position.copy(kart.position);
       star.position.x += Math.cos(angle) * 1.95;
       star.position.y += 1.05 + Math.sin(angle * 2) * 0.4;
@@ -366,10 +320,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
 
     const slip = Math.abs(state.lateralSlip);
     const skidding = state.onGround && !state.offRoad && slip > skidSlip;
-    const skidStrength = Math.min(
-      1,
-      0.35 + (0.65 * (slip - skidSlip)) / (fullSkidSlip - skidSlip),
-    );
+    const skidStrength = Math.min(1, 0.35 + (0.65 * (slip - skidSlip)) / (fullSkidSlip - skidSlip));
     const yaw = kart.heading + kart.model.frame.rotation.y;
     across.set(-Math.cos(yaw), 0, Math.sin(yaw));
 
@@ -378,31 +329,18 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
 
       if (!trail) return;
 
-      if (skidding)
-        skidMarks.press(
-          trail,
-          placeOnKart(kart, spot, 0),
-          across,
-          skidStrength,
-          nowSeconds,
-        );
+      if (skidding) skidMarks.press(trail, placeOnKart(kart, spot, 0), across, skidStrength, nowSeconds);
       else skidMarks.lift(trail);
     });
 
     if (state.onGround && state.offRoad && state.groundSpeed > dustMinSpeed) {
-      emitter.dustDebt +=
-        dustPerSecondAtTopSpeed *
-        Math.min(1, state.groundSpeed / baseTopSpeed) *
-        deltaSeconds;
+      emitter.dustDebt += dustPerSecondAtTopSpeed * Math.min(1, state.groundSpeed / baseTopSpeed) * deltaSeconds;
       const count = Math.floor(emitter.dustDebt);
       emitter.dustDebt -= count;
       emitFromWheels(kart, emitter.rearWheels, dirtDust, count);
     }
 
-    const smoke = Math.max(
-      kart.driftDirection ? 0.78 : 0,
-      (slip - smokeSlip) / 5,
-    );
+    const smoke = Math.max(kart.driftDirection ? 0.78 : 0, (slip - smokeSlip) / 5);
     if (state.onGround && !state.offRoad && smoke > 0) {
       emitter.smokeDebt += smokePerSecond * Math.min(1, smoke) * deltaSeconds;
       const count = Math.floor(emitter.smokeDebt);
@@ -465,15 +403,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   watch.subscribe({
     bumped(a, b, closingSpeed, contact) {
       carry.copy(a.velocity).add(b.velocity).multiplyScalar(0.3).setY(0);
-      burst(
-        sparks,
-        Math.min(24, Math.round(4 + closingSpeed * 1.5)),
-        contact,
-        carry,
-        3,
-        9,
-        3,
-      );
+      burst(sparks, Math.min(24, Math.round(4 + closingSpeed * 1.5)), contact, carry, 3, 9, 3);
     },
 
     finished(kart) {
@@ -494,24 +424,11 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
         .multiplyScalar(2 + speedIntoWall * 0.2)
         .addScaledVector(kart.velocity, 0.5)
         .setY(0);
-      burst(
-        sparks,
-        Math.min(30, Math.round(6 + speedIntoWall * 1.2)),
-        contact,
-        carry,
-        2,
-        8,
-        4,
-      );
+      burst(sparks, Math.min(30, Math.round(6 + speedIntoWall * 1.2)), contact, carry, 2, 8, 4);
     },
 
     landed(kart, fallSpeed) {
-      dustRing(
-        kart,
-        Math.min(28, Math.round(8 + fallSpeed * 0.8)),
-        3 + fallSpeed * 0.25,
-        Math.min(1.6, 0.6 + fallSpeed / 20),
-      );
+      dustRing(kart, Math.min(28, Math.round(8 + fallSpeed * 0.8)), 3 + fallSpeed * 0.25, Math.min(1.6, 0.6 + fallSpeed / 20));
     },
   });
 
@@ -532,11 +449,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
           exhaustFlames(kart, 20, 14);
           break;
         case "jelly-drop":
-          position.set(
-            kart.position.x - Math.sin(kart.heading) * 3.5,
-            0.8,
-            kart.position.z - Math.cos(kart.heading) * 3.5,
-          );
+          position.set(kart.position.x - Math.sin(kart.heading) * 3.5, 0.8, kart.position.z - Math.cos(kart.heading) * 3.5);
           carry.set(0, 0, 0);
           burst(jellyBlobs, 10, position, carry, 1, 3, 2);
           break;

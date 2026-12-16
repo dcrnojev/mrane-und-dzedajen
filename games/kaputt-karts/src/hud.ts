@@ -50,14 +50,9 @@ export function createHud(track: Track, kartCount: number): Hud {
   const zs = track.samples.map((sample) => sample.point.z);
   const minX = Math.min(...xs);
   const minZ = Math.min(...zs);
-  const scale =
-    (minimapSize - 24) /
-    Math.max(Math.max(...xs) - minX, Math.max(...zs) - minZ);
+  const scale = (minimapSize - 24) / Math.max(Math.max(...xs) - minX, Math.max(...zs) - minZ);
   // Turned half round so the start straight runs along the top of the map.
-  const toMap = (x: number, z: number): [number, number] => [
-    minimapSize - 12 - (x - minX) * scale,
-    minimapSize - 12 - (z - minZ) * scale,
-  ];
+  const toMap = (x: number, z: number): [number, number] => [minimapSize - 12 - (x - minX) * scale, minimapSize - 12 - (z - minZ) * scale];
 
   let shownFinishers = -1;
 
@@ -77,16 +72,11 @@ export function createHud(track: Track, kartCount: number): Hud {
       context.closePath();
       context.stroke();
 
-      const [startX, startY] = toMap(
-        track.samples[0]!.point.x,
-        track.samples[0]!.point.z,
-      );
+      const [startX, startY] = toMap(track.samples[0]!.point.x, track.samples[0]!.point.z);
       context.fillStyle = "#111111";
       context.fillRect(startX - 4, startY - 4, 8, 8);
 
-      for (const kart of [...karts].sort(
-        (a, b) => Number(a.isPlayer) - Number(b.isPlayer),
-      )) {
+      for (const kart of [...karts].sort((a, b) => Number(a.isPlayer) - Number(b.isPlayer))) {
         const [x, y] = toMap(kart.position.x, kart.position.z);
         context.beginPath();
         context.arc(x, y, kart.isPlayer ? 6 : 4.5, 0, Math.PI * 2);
@@ -99,9 +89,7 @@ export function createHud(track: Track, kartCount: number): Hud {
     },
 
     showResults(standings) {
-      const finishers = standings.filter(
-        (kart) => kart.finishSeconds !== null,
-      ).length;
+      const finishers = standings.filter((kart) => kart.finishSeconds !== null).length;
 
       if (finishers === shownFinishers) return;
 
@@ -115,10 +103,7 @@ export function createHud(track: Track, kartCount: number): Hud {
         const swatch = element("span", "kk-swatch", row);
         swatch.style.background = kart.color;
         element("span", "kk-name", row).textContent = kart.name;
-        element("span", "kk-time", row).textContent =
-          kart.finishSeconds === null
-            ? "racing…"
-            : formatTime(kart.finishSeconds);
+        element("span", "kk-time", row).textContent = kart.finishSeconds === null ? "racing…" : formatTime(kart.finishSeconds);
       }
 
       const again = element("button", "kk-again", results);
@@ -147,11 +132,7 @@ export function createHud(track: Track, kartCount: number): Hud {
   };
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  parent?: HTMLElement,
-): HTMLElementTagNameMap[K] {
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
 
   if (className) node.className = className;

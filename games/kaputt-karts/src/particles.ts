@@ -45,12 +45,7 @@ export interface ParticleStyle {
 
 export interface ParticlePool {
   readonly points: Points;
-  spawn(
-    style: ParticleStyle,
-    position: Vector3,
-    velocity: Vector3,
-    sizeScale?: number,
-  ): void;
+  spawn(style: ParticleStyle, position: Vector3, velocity: Vector3, sizeScale?: number): void;
   update(deltaSeconds: number): void;
 }
 
@@ -121,10 +116,7 @@ const fragmentShader = /* glsl */ `
 const confettiSpinRate = 9;
 
 /** A fixed-size particle pool drawn as one `Points` call. When full, new particles replace the oldest. */
-export function createParticlePool(
-  capacity: number,
-  blending: "normal" | "additive",
-): ParticlePool {
+export function createParticlePool(capacity: number, blending: "normal" | "additive"): ParticlePool {
   const positions = new Float32Array(capacity * 3);
   const tints = new Float32Array(capacity * 3);
   const sizes = new Float32Array(capacity);
@@ -145,8 +137,7 @@ export function createParticlePool(
   const spinRates = new Float32Array(capacity);
 
   const geometry = new BufferGeometry();
-  const dynamicAttribute = (array: Float32Array, itemSize: number) =>
-    new BufferAttribute(array, itemSize).setUsage(DynamicDrawUsage);
+  const dynamicAttribute = (array: Float32Array, itemSize: number) => new BufferAttribute(array, itemSize).setUsage(DynamicDrawUsage);
   const positionAttribute = dynamicAttribute(positions, 3);
   const tintAttribute = dynamicAttribute(tints, 3);
   const sizeAttribute = dynamicAttribute(sizes, 1);
@@ -161,8 +152,7 @@ export function createParticlePool(
   geometry.setAttribute("angle", angleAttribute);
 
   const viewportHalfHeight = { value: 400 };
-  const blendingMode: Blending =
-    blending === "additive" ? AdditiveBlending : NormalBlending;
+  const blendingMode: Blending = blending === "additive" ? AdditiveBlending : NormalBlending;
   const material = new ShaderMaterial({
     blending: blendingMode,
     depthWrite: false,
@@ -192,8 +182,7 @@ export function createParticlePool(
       const index = nextIndex;
       nextIndex = (nextIndex + 1) % capacity;
       const offset = index * 3;
-      const startColor =
-        style.colors[Math.floor(Math.random() * style.colors.length)];
+      const startColor = style.colors[Math.floor(Math.random() * style.colors.length)];
       const endColor = style.endColor ?? startColor;
 
       if (!startColor || !endColor) return;
@@ -214,9 +203,7 @@ export function createParticlePool(
       if (lifetimes[index] === 0) liveCount++;
 
       ages[index] = 0;
-      lifetimes[index] =
-        style.minLifeSeconds +
-        Math.random() * (style.maxLifeSeconds - style.minLifeSeconds);
+      lifetimes[index] = style.minLifeSeconds + Math.random() * (style.maxLifeSeconds - style.minLifeSeconds);
       startSizes[index] = style.sizeStart * sizeScale;
       endSizes[index] = style.sizeEnd * sizeScale;
       startAlphas[index] = style.alpha;
@@ -224,10 +211,7 @@ export function createParticlePool(
       drags[index] = style.drag;
       shapes[index] = particleShapes[style.shape];
       angles[index] = Math.random() * Math.PI * 2;
-      spinRates[index] =
-        style.shape === "confetti"
-          ? (Math.random() * 2 - 1) * confettiSpinRate
-          : 0;
+      spinRates[index] = style.shape === "confetti" ? (Math.random() * 2 - 1) * confettiSpinRate : 0;
       shapeAttribute.needsUpdate = true;
     },
 
@@ -254,21 +238,14 @@ export function createParticlePool(
         const progress = age / lifetime;
         const slowdown = Math.max(0, 1 - (drags[index] ?? 0) * deltaSeconds);
         const vx = (velocities[offset] ?? 0) * slowdown;
-        const vy =
-          ((velocities[offset + 1] ?? 0) -
-            (gravities[index] ?? 0) * deltaSeconds) *
-          slowdown;
+        const vy = ((velocities[offset + 1] ?? 0) - (gravities[index] ?? 0) * deltaSeconds) * slowdown;
         const vz = (velocities[offset + 2] ?? 0) * slowdown;
         velocities[offset] = vx;
         velocities[offset + 1] = vy;
         velocities[offset + 2] = vz;
         positions[offset] = (positions[offset] ?? 0) + vx * deltaSeconds;
-        positions[offset + 1] = Math.max(
-          0.05,
-          (positions[offset + 1] ?? 0) + vy * deltaSeconds,
-        );
-        positions[offset + 2] =
-          (positions[offset + 2] ?? 0) + vz * deltaSeconds;
+        positions[offset + 1] = Math.max(0.05, (positions[offset + 1] ?? 0) + vy * deltaSeconds);
+        positions[offset + 2] = (positions[offset + 2] ?? 0) + vz * deltaSeconds;
 
         for (let channel = 0; channel < 3; channel++) {
           const start = startColors[offset + channel] ?? 0;
@@ -277,12 +254,9 @@ export function createParticlePool(
         }
 
         const startSize = startSizes[index] ?? 0;
-        sizes[index] =
-          startSize + ((endSizes[index] ?? 0) - startSize) * progress;
-        alphas[index] =
-          (startAlphas[index] ?? 0) * fade(shapes[index] ?? 0, progress);
-        angles[index] =
-          (angles[index] ?? 0) + (spinRates[index] ?? 0) * deltaSeconds;
+        sizes[index] = startSize + ((endSizes[index] ?? 0) - startSize) * progress;
+        alphas[index] = (startAlphas[index] ?? 0) * fade(shapes[index] ?? 0, progress);
+        angles[index] = (angles[index] ?? 0) + (spinRates[index] ?? 0) * deltaSeconds;
       }
 
       positionAttribute.needsUpdate = true;
@@ -296,11 +270,9 @@ export function createParticlePool(
 
 /** Opacity over a particle's life: clouds swell in and thin out, paper and drops stay solid until near the end. */
 function fade(shape: number, progress: number): number {
-  if (shape === particleShapes.puff)
-    return Math.min(1, progress * 8) * (1 - progress);
+  if (shape === particleShapes.puff) return Math.min(1, progress * 8) * (1 - progress);
 
-  if (shape === particleShapes.glow || shape === particleShapes.spark)
-    return 1 - progress;
+  if (shape === particleShapes.glow || shape === particleShapes.spark) return 1 - progress;
 
   return Math.min(1, (1 - progress) * 4);
 }

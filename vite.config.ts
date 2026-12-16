@@ -7,10 +7,7 @@ const root = import.meta.dirname;
 const gamePages = Object.fromEntries(
   readdirSync(resolve(root, "games"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .map((entry) => [
-      `games/${entry.name}`,
-      resolve(root, "games", entry.name, "index.html"),
-    ]),
+    .map((entry) => [`games/${entry.name}`, resolve(root, "games", entry.name, "index.html")]),
 );
 
 export default defineConfig({

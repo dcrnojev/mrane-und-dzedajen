@@ -61,18 +61,13 @@ function paintReflections() {
 }
 
 export async function loadRoadster(): Promise<Group> {
-  const { scene } = await new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(roadsterUrl);
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(roadsterUrl);
   const reflections = paintReflections();
   scene.traverse((part) => {
     if (!(part instanceof Mesh)) return;
     part.castShadow = true;
     const finish = part.material;
-    if (
-      finish instanceof MeshStandardMaterial &&
-      ["Enamel", "Helmet", "Polished", "Visor"].includes(finish.name)
-    ) {
+    if (finish instanceof MeshStandardMaterial && ["Enamel", "Helmet", "Polished", "Visor"].includes(finish.name)) {
       finish.envMap = reflections;
       finish.envMapIntensity = 2.1;
     }
@@ -113,11 +108,7 @@ function contactShadow() {
   return contact;
 }
 
-export function buildKartModel(
-  template: Group,
-  color: string,
-  hat: HatStyle,
-): KartModel {
+export function buildKartModel(template: Group, color: string, hat: HatStyle): KartModel {
   const frame = template.clone();
   const root = new Group().add(frame);
   function part(name: string): Object3D {
@@ -145,9 +136,7 @@ export function buildKartModel(
 
   const wheels = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"].map(part);
   for (const wheel of wheels) wheel.rotation.order = "YXZ";
-  const pupils = ["Eye_L", "Eye_R"]
-    .map(part)
-    .map((mesh) => ({ mesh, rest: mesh.position.clone() }));
+  const pupils = ["Eye_L", "Eye_R"].map(part).map((mesh) => ({ mesh, rest: mesh.position.clone() }));
   return {
     root,
     frame,
@@ -164,29 +153,12 @@ export function wheelSpin(distance: number): number {
   return distance / wheelRadius;
 }
 
-function addHat(
-  body: Object3D,
-  hat: Exclude<HatStyle, "helmet">,
-): Object3D | null {
+function addHat(body: Object3D, hat: Exclude<HatStyle, "helmet">): Object3D | null {
   switch (hat) {
     case "party": {
-      const cone = addPart(
-        body,
-        new ConeGeometry(0.3, 0.8, 14),
-        new MeshStandardMaterial({ color: "#ff4fa3" }),
-        0,
-        0.3,
-        0,
-      );
+      const cone = addPart(body, new ConeGeometry(0.3, 0.8, 14), new MeshStandardMaterial({ color: "#ff4fa3" }), 0, 0.3, 0);
       cone.rotation.z = 0.25;
-      addPart(
-        body,
-        new SphereGeometry(0.1, 8, 6),
-        new MeshStandardMaterial({ color: "#ffe14d" }),
-        -0.17,
-        0.68,
-        0,
-      );
+      addPart(body, new SphereGeometry(0.1, 8, 6), new MeshStandardMaterial({ color: "#ffe14d" }), -0.17, 0.68, 0);
       return null;
     }
     case "top": {
@@ -194,30 +166,9 @@ function addHat(
         color: "#151515",
         roughness: 0.5,
       });
-      addPart(
-        body,
-        new CylinderGeometry(0.55, 0.55, 0.06, 20),
-        black,
-        0,
-        -0.05,
-        0,
-      );
-      addPart(
-        body,
-        new CylinderGeometry(0.33, 0.33, 0.7, 20),
-        black,
-        0,
-        0.3,
-        0,
-      );
-      addPart(
-        body,
-        new CylinderGeometry(0.335, 0.335, 0.12, 20),
-        new MeshStandardMaterial({ color: "#c0392b" }),
-        0,
-        0.05,
-        0,
-      );
+      addPart(body, new CylinderGeometry(0.55, 0.55, 0.06, 20), black, 0, -0.05, 0);
+      addPart(body, new CylinderGeometry(0.33, 0.33, 0.7, 20), black, 0, 0.3, 0);
+      addPart(body, new CylinderGeometry(0.335, 0.335, 0.12, 20), new MeshStandardMaterial({ color: "#c0392b" }), 0, 0.05, 0);
       return null;
     }
     case "propeller": {
@@ -229,25 +180,11 @@ function addHat(
         -0.18,
         0,
       );
-      const hub = addPart(
-        body,
-        new CylinderGeometry(0.04, 0.04, 0.28, 6),
-        new MeshStandardMaterial({ color: "#ffe14d" }),
-        0,
-        0.3,
-        0,
-      );
+      const hub = addPart(body, new CylinderGeometry(0.04, 0.04, 0.28, 6), new MeshStandardMaterial({ color: "#ffe14d" }), 0, 0.3, 0);
       const blades = new Group();
       blades.position.set(0, 0.12, 0);
       hub.add(blades);
-      addPart(
-        blades,
-        new BoxGeometry(1.1, 0.03, 0.14),
-        new MeshStandardMaterial({ color: "#e74c3c" }),
-        0,
-        0,
-        0,
-      );
+      addPart(blades, new BoxGeometry(1.1, 0.03, 0.14), new MeshStandardMaterial({ color: "#e74c3c" }), 0, 0, 0);
       return blades;
     }
     case "crown": {
@@ -256,25 +193,11 @@ function addHat(
         metalness: 0.6,
         roughness: 0.2,
       });
-      addPart(
-        body,
-        new CylinderGeometry(0.36, 0.36, 0.25, 16, 1, true),
-        gold,
-        0,
-        0.02,
-        0,
-      );
+      addPart(body, new CylinderGeometry(0.36, 0.36, 0.25, 16, 1, true), gold, 0, 0.02, 0);
 
       for (let spike = 0; spike < 5; spike++) {
         const angle = (spike / 5) * Math.PI * 2;
-        addPart(
-          body,
-          new ConeGeometry(0.09, 0.25, 6),
-          gold,
-          Math.sin(angle) * 0.34,
-          0.26,
-          Math.cos(angle) * 0.34,
-        );
+        addPart(body, new ConeGeometry(0.09, 0.25, 6), gold, Math.sin(angle) * 0.34, 0.26, Math.cos(angle) * 0.34);
       }
 
       return null;
@@ -282,14 +205,7 @@ function addHat(
   }
 }
 
-function addPart(
-  parent: Object3D,
-  geometry: BufferGeometry,
-  material: MeshStandardMaterial,
-  x: number,
-  y: number,
-  z: number,
-): Mesh {
+function addPart(parent: Object3D, geometry: BufferGeometry, material: MeshStandardMaterial, x: number, y: number, z: number): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;

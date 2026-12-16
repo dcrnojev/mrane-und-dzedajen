@@ -33,11 +33,7 @@ export function saveQuality(quality: Quality): void {
 function detectQuality(): Quality {
   const cores = navigator.hardwareConcurrency;
 
-  if (
-    Math.min(screen.width, screen.height) < smallScreenPixels ||
-    cores <= lowEndCores
-  )
-    return "low";
+  if (Math.min(screen.width, screen.height) < smallScreenPixels || cores <= lowEndCores) return "low";
 
   return cores >= highEndCores ? "high" : "medium";
 }

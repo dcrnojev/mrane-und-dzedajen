@@ -1,13 +1,4 @@
-import {
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  SphereGeometry,
-} from "three";
+import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry } from "three";
 import { poseMatrix, type Triple } from "../poseMatrix";
 import type { Placement } from "./placement";
 
@@ -28,34 +19,21 @@ export function snowProps(placement: Placement): Group {
 function pines(placement: Placement): Group {
   const { random } = placement;
   const group = new Group();
-  const trunks = new InstancedMesh(
-    new CylinderGeometry(0.35, 0.5, 2.4, 7),
-    new MeshStandardMaterial({ color: "#6b4a2f" }),
-    pineCount,
-  );
-  const tiers = new InstancedMesh(
-    new ConeGeometry(2.4, 3.2, 9),
-    new MeshStandardMaterial({ roughness: 0.9 }),
-    pineCount * tiersPerPine,
-  );
+  const trunks = new InstancedMesh(new CylinderGeometry(0.35, 0.5, 2.4, 7), new MeshStandardMaterial({ color: "#6b4a2f" }), pineCount);
+  const tiers = new InstancedMesh(new ConeGeometry(2.4, 3.2, 9), new MeshStandardMaterial({ roughness: 0.9 }), pineCount * tiersPerPine);
   // Same slope as a tier and raised slightly above its tip, so it covers only the top of the tier.
   const caps = new InstancedMesh(
     new ConeGeometry(1.16, 1.55, 9),
     new MeshStandardMaterial({ color: "#f7fbff", roughness: 0.8 }),
     pineCount * tiersPerPine,
   );
-  const greens = ["#1f5f3a", "#25704a", "#1a5233", "#2d6e4e"].map(
-    (hex) => new Color(hex),
-  );
+  const greens = ["#1f5f3a", "#25704a", "#1a5233", "#2d6e4e"].map((hex) => new Color(hex));
 
   for (let pine = 0; pine < pineCount; pine++) {
     const spot = placement.freeSpot(4);
     const size = 0.8 + random() * 0.9;
     const yaw = random() * Math.PI * 2;
-    trunks.setMatrixAt(
-      pine,
-      poseMatrix({ position: [spot.x, 1.2 * size, spot.z], scale: size }),
-    );
+    trunks.setMatrixAt(pine, poseMatrix({ position: [spot.x, 1.2 * size, spot.z], scale: size }));
 
     for (let tier = 0; tier < tiersPerPine; tier++) {
       const tierScale = size * (1 - tier * 0.22);
@@ -104,11 +82,7 @@ function snowmen(placement: Placement): Group {
     new MeshStandardMaterial({ color: "#f77f00" }),
     snowmanCount,
   );
-  const hats = new InstancedMesh(
-    new CylinderGeometry(1, 1, 1, 14),
-    new MeshStandardMaterial({ color: "#1c1c22" }),
-    snowmanCount * 2,
-  );
+  const hats = new InstancedMesh(new CylinderGeometry(1, 1, 1, 14), new MeshStandardMaterial({ color: "#1c1c22" }), snowmanCount * 2);
   const snow = new Color("#f7fbff");
   const coal = new Color("#1c1c22");
   const ballParts: { color: Color; position: Triple; scale: number }[] = [
@@ -136,34 +110,13 @@ function snowmen(placement: Placement): Group {
 
     ballParts.forEach((ball, index) => {
       const instance = snowman * ballsPerSnowman + index;
-      balls.setMatrixAt(
-        instance,
-        part.multiplyMatrices(
-          body,
-          poseMatrix({ position: ball.position, scale: ball.scale }),
-        ),
-      );
+      balls.setMatrixAt(instance, part.multiplyMatrices(body, poseMatrix({ position: ball.position, scale: ball.scale })));
       balls.setColorAt(instance, ball.color);
     });
 
-    noses.setMatrixAt(
-      snowman,
-      part.multiplyMatrices(body, poseMatrix({ position: [0, 3.55, 0.75] })),
-    );
-    hats.setMatrixAt(
-      snowman * 2,
-      part.multiplyMatrices(
-        body,
-        poseMatrix({ position: [0, 3.98, 0], scale: [0.62, 0.06, 0.62] }),
-      ),
-    );
-    hats.setMatrixAt(
-      snowman * 2 + 1,
-      part.multiplyMatrices(
-        body,
-        poseMatrix({ position: [0, 4.3, 0], scale: [0.38, 0.62, 0.38] }),
-      ),
-    );
+    noses.setMatrixAt(snowman, part.multiplyMatrices(body, poseMatrix({ position: [0, 3.55, 0.75] })));
+    hats.setMatrixAt(snowman * 2, part.multiplyMatrices(body, poseMatrix({ position: [0, 3.98, 0], scale: [0.62, 0.06, 0.62] })));
+    hats.setMatrixAt(snowman * 2 + 1, part.multiplyMatrices(body, poseMatrix({ position: [0, 4.3, 0], scale: [0.38, 0.62, 0.38] })));
     placement.reserve(spot.x, spot.z, 5);
   }
 

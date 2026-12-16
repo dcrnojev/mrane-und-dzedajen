@@ -20,8 +20,7 @@ export interface PlayerInput {
   read(): InputSnapshot;
 }
 
-type PadButton =
-  "back" | "confirm" | "drift" | "item" | "menuDown" | "menuUp" | "pause";
+type PadButton = "back" | "confirm" | "drift" | "item" | "menuDown" | "menuUp" | "pause";
 
 interface PadState {
   brake: number;
@@ -59,26 +58,14 @@ export function createPlayerInput(keyboard: Keyboard): PlayerInput {
   return {
     read() {
       const pad = readGamepad();
-      const padPressed = (button: PadButton) =>
-        pad !== null &&
-        pad.buttons[button] &&
-        !(previousPad?.buttons[button] ?? false);
-      const driftKeyPressed =
-        driftKeys.filter((code) => keyboard.wasPressed(code)).length > 0;
+      const padPressed = (button: PadButton) => pad !== null && pad.buttons[button] && !(previousPad?.buttons[button] ?? false);
+      const driftKeyPressed = driftKeys.filter((code) => keyboard.wasPressed(code)).length > 0;
 
       const snapshot: InputSnapshot = {
         controls: {
-          drift:
-            driftKeys.some((code) => keyboard.isDown(code)) ||
-            (pad?.buttons.drift ?? false),
-          steer: strongest(
-            keyboard.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]),
-            pad?.steer ?? 0,
-          ),
-          throttle: strongest(
-            keyboard.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]),
-            (pad?.gas ?? 0) - (pad?.brake ?? 0),
-          ),
+          drift: driftKeys.some((code) => keyboard.isDown(code)) || (pad?.buttons.drift ?? false),
+          steer: strongest(keyboard.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]), pad?.steer ?? 0),
+          throttle: strongest(keyboard.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]), (pad?.gas ?? 0) - (pad?.brake ?? 0)),
           trick: driftKeyPressed || padPressed("drift"),
           useItem: keyboard.wasPressed("Space") || padPressed("item"),
         },
@@ -100,9 +87,7 @@ function readGamepad(): PadState | null {
   // Browsers only offer the Gamepad API on secure pages (https or localhost).
   if (typeof navigator.getGamepads !== "function") return null;
 
-  const pad = navigator
-    .getGamepads()
-    .find((candidate) => candidate !== null && candidate.connected);
+  const pad = navigator.getGamepads().find((candidate) => candidate !== null && candidate.connected);
 
   if (!pad) return null;
 
@@ -123,18 +108,13 @@ function readGamepad(): PadState | null {
       pause: pressed(standard.start),
     },
     gas: Math.max(value(standard.rightTrigger), Number(pressed(standard.a))),
-    steer: strongest(
-      withDeadZone(stickX),
-      Number(pressed(standard.dpadRight)) - Number(pressed(standard.dpadLeft)),
-    ),
+    steer: strongest(withDeadZone(stickX), Number(pressed(standard.dpadRight)) - Number(pressed(standard.dpadLeft))),
   };
 }
 
 function withDeadZone(axis: number): number {
   const magnitude = Math.abs(axis);
-  return magnitude < stickDeadZone
-    ? 0
-    : (Math.sign(axis) * (magnitude - stickDeadZone)) / (1 - stickDeadZone);
+  return magnitude < stickDeadZone ? 0 : (Math.sign(axis) * (magnitude - stickDeadZone)) / (1 - stickDeadZone);
 }
 
 /** Whichever input is pushed further, so the keyboard and a gamepad never cancel each other out. */

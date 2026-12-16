@@ -1,12 +1,4 @@
-import {
-  Color,
-  ConeGeometry,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  SphereGeometry,
-} from "three";
+import { Color, ConeGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry } from "three";
 import { isAirborne } from "../kart";
 import { poseMatrix, type Pose } from "../poseMatrix";
 import { sampleAt, trackHalfWidth, type Track } from "../track";
@@ -74,9 +66,7 @@ export function createPenguins(track: Track): Hazards {
   );
 
   for (let penguin = 0; penguin < penguinCount; penguin++) {
-    bodyParts.forEach((part, index) =>
-      bodies.setColorAt(penguin * bodyParts.length + index, part.color),
-    );
+    bodyParts.forEach((part, index) => bodies.setColorAt(penguin * bodyParts.length + index, part.color));
   }
 
   for (const mesh of [bodies, beaks]) {
@@ -97,33 +87,21 @@ export function createPenguins(track: Track): Hazards {
     root,
 
     update(karts, elapsedSeconds) {
-      const deltaSeconds =
-        previousSeconds === null ? 0 : elapsedSeconds - previousSeconds;
+      const deltaSeconds = previousSeconds === null ? 0 : elapsedSeconds - previousSeconds;
       previousSeconds = elapsedSeconds;
 
       lines.forEach(({ phaseSeconds, sample }, line) => {
         for (let place = 0; place < penguinsPerLine; place++) {
           const penguin = line * penguinsPerLine + place;
-          const { lateral, speed } = swing(
-            elapsedSeconds + phaseSeconds - place * followSeconds,
-            swingAmplitude,
-            swingPeriodSeconds,
-          );
+          const { lateral, speed } = swing(elapsedSeconds + phaseSeconds - place * followSeconds, swingAmplitude, swingPeriodSeconds);
           const x = sample.point.x + sample.right.x * lateral;
           const z = sample.point.z + sample.right.z * lateral;
 
           const direction = speed >= 0 ? 1 : -1;
-          const targetYaw = Math.atan2(
-            sample.right.x * direction,
-            sample.right.z * direction,
-          );
+          const targetYaw = Math.atan2(sample.right.x * direction, sample.right.z * direction);
           const currentYaw = facing[penguin] ?? targetYaw;
-          const turn = Math.atan2(
-            Math.sin(targetYaw - currentYaw),
-            Math.cos(targetYaw - currentYaw),
-          );
-          const yaw =
-            currentYaw + turn * (1 - Math.exp(-turnRate * deltaSeconds));
+          const turn = Math.atan2(Math.sin(targetYaw - currentYaw), Math.cos(targetYaw - currentYaw));
+          const yaw = currentYaw + turn * (1 - Math.exp(-turnRate * deltaSeconds));
           facing[penguin] = yaw;
 
           const wobble = Math.sin(elapsedSeconds * 9 + penguin) * 0.12;
@@ -137,10 +115,7 @@ export function createPenguins(track: Track): Hazards {
           );
 
           partMatrices.forEach((partMatrix, index) =>
-            bodies.setMatrixAt(
-              penguin * bodyParts.length + index,
-              part.multiplyMatrices(pose, partMatrix),
-            ),
+            bodies.setMatrixAt(penguin * bodyParts.length + index, part.multiplyMatrices(pose, partMatrix)),
           );
           beaks.setMatrixAt(penguin, part.multiplyMatrices(pose, beakMatrix));
 

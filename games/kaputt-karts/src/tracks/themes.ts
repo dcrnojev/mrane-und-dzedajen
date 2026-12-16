@@ -2,15 +2,7 @@ import type { TrackTheme } from "./definition";
 
 export const meadowTheme: TrackTheme = {
   bannerColors: { background: "#ff5a36", text: "#ffffff" },
-  crowdColors: [
-    "#ff4757",
-    "#1e90ff",
-    "#2ed573",
-    "#ffa502",
-    "#a55eea",
-    "#ff6bcb",
-    "#ffd21f",
-  ],
+  crowdColors: ["#ff4757", "#1e90ff", "#2ed573", "#ffa502", "#a55eea", "#ff6bcb", "#ffd21f"],
   flagColors: ["#ff4757", "#ffd21f", "#1e90ff", "#2ed573"],
   fog: { color: "#8fd3ff", far: 520, near: 160 },
   ground: {
@@ -33,14 +25,7 @@ export const meadowTheme: TrackTheme = {
 
 export const coastTheme: TrackTheme = {
   bannerColors: { background: "#1d5fa8", text: "#fff8e1" },
-  crowdColors: [
-    "#ff6f61",
-    "#ffd166",
-    "#06d6a0",
-    "#118ab2",
-    "#ef476f",
-    "#ffffff",
-  ],
+  crowdColors: ["#ff6f61", "#ffd166", "#06d6a0", "#118ab2", "#ef476f", "#ffffff"],
   flagColors: ["#ff6f61", "#ffd166", "#18b6c9", "#06d6a0"],
   fog: { color: "#d4ebf8", far: 900, near: 260 },
   ground: {
@@ -63,14 +48,7 @@ export const coastTheme: TrackTheme = {
 
 export const snowTheme: TrackTheme = {
   bannerColors: { background: "#2f6fd6", text: "#ffffff" },
-  crowdColors: [
-    "#e63946",
-    "#2f6fd6",
-    "#ffd84d",
-    "#2a9d8f",
-    "#f4a261",
-    "#9b5de5",
-  ],
+  crowdColors: ["#e63946", "#2f6fd6", "#ffd84d", "#2a9d8f", "#f4a261", "#9b5de5"],
   flagColors: ["#e63946", "#2f6fd6", "#ffd84d", "#f9f9f9"],
   fog: { color: "#d8e4f0", far: 470, near: 130 },
   ground: {

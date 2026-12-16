@@ -1,12 +1,4 @@
-import {
-  Battle,
-  along,
-  fleet,
-  laneLength,
-  route,
-  type Point,
-  type Unit,
-} from "./battle";
+import { Battle, along, fleet, laneLength, route, type Point, type Unit } from "./battle";
 import { cores, stars, vessels, worlds } from "./art";
 export const blue = "#52f5ff",
   red = "#ff526d";
@@ -26,10 +18,7 @@ export class Board {
       this.sy = canvas.height / 550;
       this.scale = Math.min(this.sx, this.sy);
       this.g.imageSmoothingEnabled = false;
-      canvas.parentElement!.style.setProperty(
-        "--u",
-        String(this.scale / ratio) + "px",
-      );
+      canvas.parentElement!.style.setProperty("--u", String(this.scale / ratio) + "px");
     };
     resize();
     new ResizeObserver(resize).observe(canvas);
@@ -88,10 +77,7 @@ export class Board {
       const p = along(i);
       g.save();
       g.translate(this.sx * p.x, this.sy * p.y);
-      g.rotate(
-        Math.atan2(this.sy * Math.sin(p.angle), this.sx * Math.cos(p.angle)) +
-          (i > laneLength / 2 ? Math.PI : 0),
-      );
+      g.rotate(Math.atan2(this.sy * Math.sin(p.angle), this.sx * Math.cos(p.angle)) + (i > laneLength / 2 ? Math.PI : 0));
       g.scale(this.scale, this.scale);
       g.globalAlpha = 0.7 + Math.sin(time * 2 - i * 0.02) * 0.2;
       g.strokeStyle = i > laneLength / 2 ? "#ff839c" : "#82ebff";
@@ -115,15 +101,7 @@ export class Board {
       g.beginPath();
       const p = target.site;
       const r = b.blocked(target) ? 210 : p.range;
-      g.ellipse(
-        p.x * this.sx,
-        p.y * this.sy,
-        r * this.sx,
-        r * this.sy,
-        0,
-        0,
-        Math.PI * 2,
-      );
+      g.ellipse(p.x * this.sx, p.y * this.sy, r * this.sx, r * this.sy, 0, 0, Math.PI * 2);
       const color = b.blocked(target) ? red : blue;
       g.fillStyle = color + "15";
       g.fill();
@@ -135,14 +113,8 @@ export class Board {
       const p = t.site;
       const hostile = b.blocked(t);
       const color = hostile ? red : blue;
-      const width =
-        p.radius *
-        (p.kind === "Planet" ? 86 / 24 : p.kind === "Moon" ? 86 / 18 : 86 / 16);
-      this.glow(
-        p,
-        p.radius * 1.7,
-        t.level || hostile ? color + "99" : "#7168ff66",
-      );
+      const width = p.radius * (p.kind === "Planet" ? 86 / 24 : p.kind === "Moon" ? 86 / 18 : 86 / 16);
+      this.glow(p, p.radius * 1.7, t.level || hostile ? color + "99" : "#7168ff66");
       this.sprite(worlds[i]!, p, width);
       if (t.level || hostile) {
         const tower = vessels[hostile ? 1 : 0]![3]!;
@@ -160,11 +132,7 @@ export class Board {
     for (const ship of b.ships) {
       const model = fleet.indexOf(ship.hull);
       const w = [24, 37, 52][model]!;
-      const angle =
-        Math.atan2(
-          this.sy * Math.sin(ship.angle),
-          this.sx * Math.cos(ship.angle),
-        ) + (ship.side === 1 ? 0 : Math.PI);
+      const angle = Math.atan2(this.sy * Math.sin(ship.angle), this.sx * Math.cos(ship.angle)) + (ship.side === 1 ? 0 : Math.PI);
       this.sprite(vessels[ship.side === 1 ? 0 : 1]![model]!, ship, w, angle);
       if (ship.flash > 0) this.glow(ship, w * 0.53, "#ffffffb0");
       if (ship.hp < ship.maxHp) this.bar(ship, -w * 0.44, 24);

@@ -33,15 +33,12 @@ export function createSpeedLines(): SpeedLines {
   return {
     update(active, deltaSeconds) {
       const previousStrength = strength;
-      strength = active
-        ? Math.min(1, strength + fadeInRate * deltaSeconds)
-        : Math.max(0, strength - fadeOutRate * deltaSeconds);
+      strength = active ? Math.min(1, strength + fadeInRate * deltaSeconds) : Math.max(0, strength - fadeOutRate * deltaSeconds);
 
       if (!context) return;
 
       if (strength === 0) {
-        if (previousStrength > 0)
-          context.clearRect(0, 0, canvas.width, canvas.height);
+        if (previousStrength > 0) context.clearRect(0, 0, canvas.width, canvas.height);
 
         return;
       }
@@ -56,13 +53,7 @@ export function createSpeedLines(): SpeedLines {
   };
 }
 
-function drawStreaks(
-  context: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  pixelRatio: number,
-  strength: number,
-): void {
+function drawStreaks(context: CanvasRenderingContext2D, width: number, height: number, pixelRatio: number, strength: number): void {
   context.clearRect(0, 0, width, height);
   context.strokeStyle = "#ffffff";
   context.lineCap = "round";
@@ -79,14 +70,8 @@ function drawStreaks(
     context.globalAlpha = strength * (0.2 + Math.random() * 0.4);
     context.lineWidth = (1 + Math.random() * 3) * pixelRatio;
     context.beginPath();
-    context.moveTo(
-      centreX + Math.cos(angle) * inner,
-      centreY + Math.sin(angle) * inner,
-    );
-    context.lineTo(
-      centreX + Math.cos(angle) * outer,
-      centreY + Math.sin(angle) * outer,
-    );
+    context.moveTo(centreX + Math.cos(angle) * inner, centreY + Math.sin(angle) * inner);
+    context.lineTo(centreX + Math.cos(angle) * outer, centreY + Math.sin(angle) * outer);
     context.stroke();
   }
 

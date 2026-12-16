@@ -1,11 +1,6 @@
 import { Vector3 } from "three";
 import { isAirborne, kartRadius, type Kart } from "./kart";
-import {
-  lateralOffset,
-  trackHalfWidth,
-  wallDistance,
-  type Track,
-} from "./track";
+import { lateralOffset, trackHalfWidth, wallDistance, type Track } from "./track";
 
 /** What a kart is doing this frame, worked out by comparing it with the frame before. */
 export interface KartState {
@@ -20,12 +15,7 @@ export interface KartState {
 
 /** Contact points are scratch vectors, only valid during the call. */
 export interface KartWatchListener {
-  bumped?(
-    kart: Kart,
-    other: Kart,
-    closingSpeed: number,
-    contact: Vector3,
-  ): void;
+  bumped?(kart: Kart, other: Kart, closingSpeed: number, contact: Vector3): void;
   finished?(kart: Kart): void;
   hitWall?(kart: Kart, speedIntoWall: number, contact: Vector3): void;
   landed?(kart: Kart, fallSpeed: number): void;
@@ -58,10 +48,7 @@ const bumpContactTolerance = 0.1;
 const maxBumpHeightGap = 1.5;
 
 /** Spots landings, wall hits, bumps and finishes from kart state alone, so effects and sounds never touch the physics. */
-export function createKartWatch(
-  track: Track,
-  karts: readonly Kart[],
-): KartWatch {
+export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch {
   const listeners: KartWatchListener[] = [];
   const states: KartState[] = karts.map((kart) => ({
     groundSpeed: 0,
@@ -93,54 +80,37 @@ export function createKartWatch(
     const airborne = isAirborne(kart);
 
     state.groundSpeed = Math.hypot(kart.velocity.x, kart.velocity.z);
-    state.lateralSlip =
-      -kart.velocity.x * Math.cos(kart.heading) +
-      kart.velocity.z * Math.sin(kart.heading);
+    state.lateralSlip = -kart.velocity.x * Math.cos(kart.heading) + kart.velocity.z * Math.sin(kart.heading);
     state.offRoad = Math.abs(lateral) > trackHalfWidth;
     state.onGround = !airborne;
 
     if (history.wasAirborne && !airborne) {
       const fallSpeed = Math.max(0, -history.verticalSpeed);
 
-      if (fallSpeed >= minLandingFallSpeed)
-        for (const listener of listeners) listener.landed?.(kart, fallSpeed);
+      if (fallSpeed >= minLandingFallSpeed) for (const listener of listeners) listener.landed?.(kart, fallSpeed);
     }
 
-    history.wallCooldownSeconds = Math.max(
-      0,
-      history.wallCooldownSeconds - deltaSeconds,
-    );
+    history.wallCooldownSeconds = Math.max(0, history.wallCooldownSeconds - deltaSeconds);
 
-    if (
-      sample &&
-      kart.starSeconds === 0 &&
-      history.wallCooldownSeconds === 0 &&
-      Math.abs(lateral) >= wallLimit - wallContactTolerance
-    ) {
+    if (sample && kart.starSeconds === 0 && history.wallCooldownSeconds === 0 && Math.abs(lateral) >= wallLimit - wallContactTolerance) {
       const outward = Math.sign(lateral);
-      const previousSpeedIntoWall =
-        history.velocity.dot(sample.right) * outward;
+      const previousSpeedIntoWall = history.velocity.dot(sample.right) * outward;
       const speedIntoWall = kart.velocity.dot(sample.right) * outward;
 
-      if (
-        previousSpeedIntoWall >= minWallHitSpeed &&
-        speedIntoWall < previousSpeedIntoWall * 0.5
-      ) {
+      if (previousSpeedIntoWall >= minWallHitSpeed && speedIntoWall < previousSpeedIntoWall * 0.5) {
         history.wallCooldownSeconds = wallHitCooldownSeconds;
         contact
           .copy(kart.position)
           .addScaledVector(sample.right, outward * kartRadius)
           .setY(kart.position.y + 0.5);
 
-        for (const listener of listeners)
-          listener.hitWall?.(kart, previousSpeedIntoWall, contact);
+        for (const listener of listeners) listener.hitWall?.(kart, previousSpeedIntoWall, contact);
       }
     }
 
     const finished = kart.finishSeconds !== null;
 
-    if (finished && !history.finished)
-      for (const listener of listeners) listener.finished?.(kart);
+    if (finished && !history.finished) for (const listener of listeners) listener.finished?.(kart);
 
     history.finished = finished;
   };
@@ -171,10 +141,7 @@ export function createKartWatch(
     )
       return;
 
-    const closingSpeed =
-      ((aHistory.velocity.x - bHistory.velocity.x) * dx +
-        (aHistory.velocity.z - bHistory.velocity.z) * dz) /
-      distance;
+    const closingSpeed = ((aHistory.velocity.x - bHistory.velocity.x) * dx + (aHistory.velocity.z - bHistory.velocity.z) * dz) / distance;
 
     if (closingSpeed < minBumpSpeed) return;
 
@@ -185,8 +152,7 @@ export function createKartWatch(
       .multiplyScalar(0.5)
       .setY(Math.max(a.position.y, b.position.y) + 0.6);
 
-    for (const listener of listeners)
-      listener.bumped?.(a, b, closingSpeed, contact);
+    for (const listener of listeners) listener.bumped?.(a, b, closingSpeed, contact);
   };
 
   return {
@@ -198,12 +164,9 @@ export function createKartWatch(
     },
 
     update(deltaSeconds) {
-      for (let index = 0; index < karts.length; index++)
-        watchKart(index, deltaSeconds);
+      for (let index = 0; index < karts.length; index++) watchKart(index, deltaSeconds);
 
-      for (let i = 0; i < karts.length; i++)
-        for (let j = i + 1; j < karts.length; j++)
-          watchPair(i, j, deltaSeconds);
+      for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) watchPair(i, j, deltaSeconds);
 
       karts.forEach((kart, index) => {
         const history = histories[index];

@@ -21,21 +21,13 @@ export interface Footprint {
   z: number;
 }
 
-export function createPlacement(
-  track: Track,
-  random: () => number,
-  isLand: (x: number, z: number) => boolean = () => true,
-): Placement {
+export function createPlacement(track: Track, random: () => number, isLand: (x: number, z: number) => boolean = () => true): Placement {
   const footprints: Footprint[] = [];
 
   const isFree = (x: number, z: number, clearance: number) =>
     isLand(x, z) &&
     distanceToTrack(track, x, z) > trackHalfWidth + wallDistance + clearance &&
-    footprints.every(
-      (footprint) =>
-        Math.hypot(footprint.x - x, footprint.z - z) >
-        footprint.radius + clearance,
-    );
+    footprints.every((footprint) => Math.hypot(footprint.x - x, footprint.z - z) > footprint.radius + clearance);
 
   return {
     freeSpot(clearance) {
@@ -61,8 +53,7 @@ function distanceToTrack(track: Track, x: number, z: number): number {
   for (let index = 0; index < track.sampleCount; index += 5) {
     const point = track.samples[index]?.point;
 
-    if (point)
-      nearest = Math.min(nearest, Math.hypot(point.x - x, point.z - z));
+    if (point) nearest = Math.min(nearest, Math.hypot(point.x - x, point.z - z));
   }
 
   return nearest;

@@ -17,13 +17,7 @@ import {
 import { canvasTexture } from "../canvasTexture";
 import { poseMatrix } from "../poseMatrix";
 import { seededRandom } from "../seededRandom";
-import {
-  sampleAt,
-  trackHalfWidth,
-  wallDistance,
-  type Track,
-  type TrackSample,
-} from "../track";
+import { sampleAt, trackHalfWidth, wallDistance, type Track, type TrackSample } from "../track";
 import type { TrackTheme } from "../tracks";
 import type { Placement } from "./placement";
 
@@ -55,11 +49,7 @@ export function createTrackside(track: Track, placement: Placement): Group {
 }
 
 /** Faces of a `BoxGeometry` in order: +x, -x, +y, -y, +z, -z. Only the two big faces carry the banner. */
-function bannerMaterials(
-  theme: TrackTheme,
-  texture: CanvasTexture,
-  repeat: number,
-): Material[] {
+function bannerMaterials(theme: TrackTheme, texture: CanvasTexture, repeat: number): Material[] {
   const edge = new MeshStandardMaterial({
     color: theme.bannerColors.background,
   });
@@ -106,11 +96,7 @@ function yawTowards(x: number, z: number): number {
   return Math.atan2(x, z);
 }
 
-function startArch(
-  track: Track,
-  placement: Placement,
-  bannerTexture: CanvasTexture,
-): Group {
+function startArch(track: Track, placement: Placement, bannerTexture: CanvasTexture): Group {
   const arch = new Group();
   const sample = sampleAt(track, 0);
   const postLateral = wallOuterEdge + 1;
@@ -129,11 +115,7 @@ function startArch(
   const span = postLateral * 2 + 0.9;
   const banner = new Mesh(
     new BoxGeometry(span, 2.6, 0.3),
-    bannerMaterials(
-      track.theme,
-      bannerTexture,
-      Math.max(1, Math.round(span / (2.6 * bannerAspect))),
-    ),
+    bannerMaterials(track.theme, bannerTexture, Math.max(1, Math.round(span / (2.6 * bannerAspect)))),
   );
   banner.position.copy(sample.point).setY(9.2);
   // Turns local +z to face the karts driving towards the line.
@@ -144,11 +126,7 @@ function startArch(
 }
 
 /** Tiered seats beside the start straight, on whichever side has room, packed with googly-eyed blobs. */
-function grandstand(
-  track: Track,
-  placement: Placement,
-  bannerTexture: CanvasTexture,
-): Group | null {
+function grandstand(track: Track, placement: Placement, bannerTexture: CanvasTexture): Group | null {
   const depth = tierCount * tierDepth + 0.5;
   const frontLateral = wallOuterEdge + 3;
 
@@ -157,27 +135,18 @@ function grandstand(
 
     for (const side of [1, -1]) {
       const corners = [-1, 1].flatMap((end) =>
-        [frontLateral, frontLateral + depth].map((lateral) =>
-          offsetPoint(sample, end * (grandstandLength / 2), side * lateral),
-        ),
+        [frontLateral, frontLateral + depth].map((lateral) => offsetPoint(sample, end * (grandstandLength / 2), side * lateral)),
       );
 
       if (!corners.every(([x, z]) => placement.isFree(x, z, 0))) continue;
 
-      const [centreX, centreZ] = offsetPoint(
-        sample,
-        0,
-        side * (frontLateral + depth / 2),
-      );
+      const [centreX, centreZ] = offsetPoint(sample, 0, side * (frontLateral + depth / 2));
       placement.reserve(centreX, centreZ, grandstandLength / 2 + 3);
 
       const stand = buildGrandstand(track.theme, bannerTexture);
       const [frontX, frontZ] = offsetPoint(sample, 0, side * frontLateral);
       stand.position.set(frontX, 0, frontZ);
-      stand.rotation.y = yawTowards(
-        sample.right.x * side,
-        sample.right.z * side,
-      );
+      stand.rotation.y = yawTowards(sample.right.x * side, sample.right.z * side);
       return stand;
     }
   }
@@ -186,10 +155,7 @@ function grandstand(
 }
 
 /** Built facing -z, with its front edge on the origin and the seats rising towards +z. */
-function buildGrandstand(
-  theme: TrackTheme,
-  bannerTexture: CanvasTexture,
-): Group {
+function buildGrandstand(theme: TrackTheme, bannerTexture: CanvasTexture): Group {
   const stand = new Group();
   const concrete = new MeshStandardMaterial({
     color: "#c9c9d1",
@@ -205,48 +171,28 @@ function buildGrandstand(
 
   for (let tier = 0; tier < tierCount; tier++) {
     const height = (tier + 1) * tierStep;
-    const step = new Mesh(
-      new BoxGeometry(grandstandLength, height, tierDepth),
-      concrete,
-    );
+    const step = new Mesh(new BoxGeometry(grandstandLength, height, tierDepth), concrete);
     step.position.set(0, height / 2, tier * tierDepth + tierDepth / 2);
     solids.push(step);
   }
 
-  const backWall = new Mesh(
-    new BoxGeometry(grandstandLength, roofHeight, 0.5),
-    concrete,
-  );
+  const backWall = new Mesh(new BoxGeometry(grandstandLength, roofHeight, 0.5), concrete);
   backWall.position.set(0, roofHeight / 2, depth - 0.25);
   solids.push(backWall);
 
-  const roof = new Mesh(
-    new BoxGeometry(grandstandLength + 1, 0.35, depth + 1),
-    trim,
-  );
+  const roof = new Mesh(new BoxGeometry(grandstandLength + 1, 0.35, depth + 1), trim);
   roof.position.set(0, roofHeight, depth / 2 - 0.5);
   solids.push(roof);
 
-  for (const x of [
-    -grandstandLength / 2 + 0.4,
-    0,
-    grandstandLength / 2 - 0.4,
-  ]) {
-    const post = new Mesh(
-      new CylinderGeometry(0.22, 0.22, roofHeight, 8),
-      trim,
-    );
+  for (const x of [-grandstandLength / 2 + 0.4, 0, grandstandLength / 2 - 0.4]) {
+    const post = new Mesh(new CylinderGeometry(0.22, 0.22, roofHeight, 8), trim);
     post.position.set(x, roofHeight / 2, 0.3);
     solids.push(post);
   }
 
   const fascia = new Mesh(
     new BoxGeometry(grandstandLength + 1, 1.5, 0.25),
-    bannerMaterials(
-      theme,
-      bannerTexture,
-      Math.max(1, Math.round((grandstandLength + 1) / (1.5 * bannerAspect))),
-    ),
+    bannerMaterials(theme, bannerTexture, Math.max(1, Math.round((grandstandLength + 1) / (1.5 * bannerAspect)))),
   );
   fascia.position.set(0, roofHeight - 0.85, -0.6);
   solids.push(fascia);
@@ -268,21 +214,9 @@ function crowd(theme: TrackTheme): Group {
   const seatsPerRow = Math.floor((grandstandLength - 1) / seatSpacing);
   const capacity = seatsPerRow * tierCount;
   const sphere = new SphereGeometry(1, 12, 9);
-  const bodies = new InstancedMesh(
-    sphere,
-    new MeshStandardMaterial({ roughness: 0.5 }),
-    capacity,
-  );
-  const eyes = new InstancedMesh(
-    sphere,
-    new MeshStandardMaterial({ color: "#ffffff", roughness: 0.3 }),
-    capacity * 2,
-  );
-  const pupils = new InstancedMesh(
-    sphere,
-    new MeshStandardMaterial({ color: "#111111" }),
-    capacity * 2,
-  );
+  const bodies = new InstancedMesh(sphere, new MeshStandardMaterial({ roughness: 0.5 }), capacity);
+  const eyes = new InstancedMesh(sphere, new MeshStandardMaterial({ color: "#ffffff", roughness: 0.3 }), capacity * 2);
+  const pupils = new InstancedMesh(sphere, new MeshStandardMaterial({ color: "#111111" }), capacity * 2);
   const color = new Color();
   let fans = 0;
 
@@ -291,8 +225,7 @@ function crowd(theme: TrackTheme): Group {
       if (random() < 0.15) continue;
 
       const size = 0.85 + random() * 0.35;
-      const x =
-        -grandstandLength / 2 + 1 + seat * seatSpacing + (random() - 0.5) * 0.3;
+      const x = -grandstandLength / 2 + 1 + seat * seatSpacing + (random() - 0.5) * 0.3;
       const y = (tier + 1) * tierStep + 0.6 * size;
       const z = tier * tierDepth + tierDepth / 2 + (random() - 0.5) * 0.4;
 
@@ -303,13 +236,7 @@ function crowd(theme: TrackTheme): Group {
           scale: [0.5 * size, 0.62 * size, 0.5 * size],
         }),
       );
-      bodies.setColorAt(
-        fans,
-        color.set(
-          theme.crowdColors[Math.floor(random() * theme.crowdColors.length)] ??
-            "#ffffff",
-        ),
-      );
+      bodies.setColorAt(fans, color.set(theme.crowdColors[Math.floor(random() * theme.crowdColors.length)] ?? "#ffffff"));
 
       for (const eye of [0, 1]) {
         const eyeX = x + (eye === 0 ? -0.17 : 0.17) * size;
@@ -325,11 +252,7 @@ function crowd(theme: TrackTheme): Group {
         pupils.setMatrixAt(
           index,
           poseMatrix({
-            position: [
-              eyeX + (random() - 0.5) * 0.06,
-              eyeY - 0.02,
-              z - 0.55 * size,
-            ],
+            position: [eyeX + (random() - 0.5) * 0.06, eyeY - 0.02, z - 0.55 * size],
             scale: 0.075 * size,
           }),
         );
@@ -348,11 +271,7 @@ function crowd(theme: TrackTheme): Group {
 }
 
 /** Sponsor banners on two poles behind the tyre walls, every eighth of a lap, alternating sides. */
-function banners(
-  track: Track,
-  placement: Placement,
-  bannerTexture: CanvasTexture,
-): Group {
+function banners(track: Track, placement: Placement, bannerTexture: CanvasTexture): Group {
   const group = new Group();
   const spots = 8;
   const panels = new InstancedMesh(
@@ -377,11 +296,7 @@ function banners(
     const preferredSide = spot % 2 === 0 ? 1 : -1;
     const side = [preferredSide, -preferredSide].find((candidate) =>
       [-1, 0, 1].every((end) => {
-        const [x, z] = offsetPoint(
-          sample,
-          (end * bannerWidth) / 2,
-          candidate * lateral,
-        );
+        const [x, z] = offsetPoint(sample, (end * bannerWidth) / 2, candidate * lateral);
         return placement.isFree(x, z, 1);
       }),
     );
@@ -390,19 +305,13 @@ function banners(
 
     const [x, z] = offsetPoint(sample, 0, side * lateral);
     const yaw = yawTowards(-sample.right.x * side, -sample.right.z * side);
-    panels.setMatrixAt(
-      placed,
-      poseMatrix({ position: [x, 2.6, z], rotation: [0, yaw, 0] }),
-    );
+    panels.setMatrixAt(placed, poseMatrix({ position: [x, 2.6, z], rotation: [0, yaw, 0] }));
 
     for (const end of [-1, 1]) {
       // Local +x of the panel, turned by `yaw`.
       const poleX = x + Math.cos(yaw) * end * (bannerWidth / 2 - 0.4);
       const poleZ = z - Math.sin(yaw) * end * (bannerWidth / 2 - 0.4);
-      poles.setMatrixAt(
-        placed * 2 + (end + 1) / 2,
-        poseMatrix({ position: [poleX, 1.7, poleZ] }),
-      );
+      poles.setMatrixAt(placed * 2 + (end + 1) / 2, poseMatrix({ position: [poleX, 1.7, poleZ] }));
     }
 
     placement.reserve(x, z, bannerWidth / 2 + 1);
@@ -426,11 +335,7 @@ function flags(track: Track, placement: Placement): Group {
     new MeshStandardMaterial({ color: "#eeeeee" }),
     capacity,
   );
-  const pennants = new InstancedMesh(
-    pennantGeometry(),
-    new MeshStandardMaterial({ side: DoubleSide, roughness: 0.8 }),
-    capacity,
-  );
+  const pennants = new InstancedMesh(pennantGeometry(), new MeshStandardMaterial({ side: DoubleSide, roughness: 0.8 }), capacity);
   const color = new Color();
   const lateral = wallOuterEdge + 0.8;
   let placed = 0;
@@ -445,22 +350,9 @@ function flags(track: Track, placement: Placement): Group {
 
       if (!placement.isFree(x, z, 0)) continue;
 
-      poles.setMatrixAt(
-        placed,
-        poseMatrix({ position: [x, flagPoleHeight / 2, z] }),
-      );
-      pennants.setMatrixAt(
-        placed,
-        poseMatrix({ position: [x, flagPoleHeight, z], rotation: [0, yaw, 0] }),
-      );
-      pennants.setColorAt(
-        placed,
-        color.set(
-          track.theme.flagColors[
-            (spot + (side + 1) / 2) % track.theme.flagColors.length
-          ] ?? "#ffffff",
-        ),
-      );
+      poles.setMatrixAt(placed, poseMatrix({ position: [x, flagPoleHeight / 2, z] }));
+      pennants.setMatrixAt(placed, poseMatrix({ position: [x, flagPoleHeight, z], rotation: [0, yaw, 0] }));
+      pennants.setColorAt(placed, color.set(track.theme.flagColors[(spot + (side + 1) / 2) % track.theme.flagColors.length] ?? "#ffffff"));
       placement.reserve(x, z, 1.5);
       placed++;
     }
@@ -475,20 +367,13 @@ function flags(track: Track, placement: Placement): Group {
 
 function pennantGeometry(): BufferGeometry {
   const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new Float32BufferAttribute([0, 0, 0, 0, -1.1, 0, 1.8, -0.5, 0], 3),
-  );
+  geometry.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 0, -1.1, 0, 1.8, -0.5, 0], 3));
   geometry.computeVertexNormals();
   return geometry;
 }
 
 /** World (x, z) at `along` units ahead of a sample and `lateral` units to its right. */
-function offsetPoint(
-  sample: TrackSample,
-  along: number,
-  lateral: number,
-): [number, number] {
+function offsetPoint(sample: TrackSample, along: number, lateral: number): [number, number] {
   return [
     sample.point.x + sample.forward.x * along + sample.right.x * lateral,
     sample.point.z + sample.forward.z * along + sample.right.z * lateral,

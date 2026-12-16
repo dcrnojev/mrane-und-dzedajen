@@ -1,22 +1,10 @@
-import {
-  HalfFloatType,
-  NeutralToneMapping,
-  Vector2,
-  WebGLRenderTarget,
-  type DirectionalLight,
-} from "three";
+import { HalfFloatType, NeutralToneMapping, Vector2, WebGLRenderTarget, type DirectionalLight } from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Stage } from "#shared/engine/stage";
-import {
-  loadQuality,
-  qualitySettings,
-  saveQuality,
-  type Quality,
-  type QualitySettings,
-} from "./quality";
+import { loadQuality, qualitySettings, saveQuality, type Quality, type QualitySettings } from "./quality";
 
 export interface Rendering {
   getQuality(): Quality;
@@ -46,10 +34,7 @@ const brightestChannelHighPassShader = /* glsl */ `
 `;
 
 /** Tone mapping, bloom and the quality level that decides how much of it runs. */
-export function createRendering(
-  stage: Stage,
-  sun: DirectionalLight,
-): Rendering {
+export function createRendering(stage: Stage, sun: DirectionalLight): Rendering {
   const { camera, renderer, scene } = stage;
   // Keeps hues and saturation where ACES and AgX turn the sky grey-blue and paint pastel.
   renderer.toneMapping = NeutralToneMapping;
@@ -64,12 +49,7 @@ export function createRendering(
       samples: antialiasSamples,
     }),
   );
-  const bloom = new UnrealBloomPass(
-    size,
-    bloomStrength,
-    bloomRadius,
-    bloomThreshold,
-  );
+  const bloom = new UnrealBloomPass(size, bloomStrength, bloomRadius, bloomThreshold);
   bloom.materialHighPassFilter.fragmentShader = brightestChannelHighPassShader;
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
@@ -80,20 +60,13 @@ export function createRendering(
   applyQuality(qualitySettings[quality]);
 
   function applyQuality(settings: QualitySettings): void {
-    const pixelRatio = Math.min(
-      window.devicePixelRatio,
-      settings.maxPixelRatio,
-    );
+    const pixelRatio = Math.min(window.devicePixelRatio, settings.maxPixelRatio);
     renderer.setPixelRatio(pixelRatio);
     composer.setPixelRatio(pixelRatio);
 
     sun.castShadow = settings.shadowMapSize !== null;
 
-    if (
-      settings.shadowMapSize === null ||
-      sun.shadow.mapSize.x === settings.shadowMapSize
-    )
-      return;
+    if (settings.shadowMapSize === null || sun.shadow.mapSize.x === settings.shadowMapSize) return;
 
     sun.shadow.map?.dispose();
     sun.shadow.map = null;

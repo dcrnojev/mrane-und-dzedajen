@@ -7,12 +7,7 @@ export interface ContactNormal {
 }
 
 /** Moves a kart out of a round obstacle it overlaps. Returns the push direction, or null when they don't touch. */
-export function pushKartOut(
-  kart: Kart,
-  obstacleX: number,
-  obstacleZ: number,
-  obstacleRadius: number,
-): ContactNormal | null {
+export function pushKartOut(kart: Kart, obstacleX: number, obstacleZ: number, obstacleRadius: number): ContactNormal | null {
   if (kart.starSeconds > 0) return null;
 
   const dx = kart.position.x - obstacleX;
@@ -29,11 +24,7 @@ export function pushKartOut(
 }
 
 /** Back-and-forth motion across the road: lateral offset and its speed at `seconds`. */
-export function swing(
-  seconds: number,
-  amplitude: number,
-  periodSeconds: number,
-): { lateral: number; speed: number } {
+export function swing(seconds: number, amplitude: number, periodSeconds: number): { lateral: number; speed: number } {
   const angle = (seconds / periodSeconds) * Math.PI * 2;
   return {
     lateral: amplitude * Math.sin(angle),

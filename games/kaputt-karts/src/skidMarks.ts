@@ -1,13 +1,4 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  DoubleSide,
-  DynamicDrawUsage,
-  Mesh,
-  MeshBasicMaterial,
-  Vector3,
-} from "three";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, Vector3 } from "three";
 
 /** One wheel's mark in progress. */
 export interface SkidTrail {
@@ -23,13 +14,7 @@ export interface SkidMarks {
   /** Ends the wheel's mark; the next `press` starts a new one. */
   lift(trail: SkidTrail): void;
   /** Extends the wheel's mark to `centre`. `across` is a unit vector across the wheel; `strength` 0 to 1 sets darkness. */
-  press(
-    trail: SkidTrail,
-    centre: Vector3,
-    across: Vector3,
-    strength: number,
-    nowSeconds: number,
-  ): void;
+  press(trail: SkidTrail, centre: Vector3, across: Vector3, strength: number, nowSeconds: number): void;
   update(nowSeconds: number): void;
 }
 
@@ -51,22 +36,14 @@ export function createSkidMarks(segmentCapacity: number): SkidMarks {
 
   for (let segment = 0; segment < segmentCapacity; segment++) {
     const first = segment * 4;
-    indices.set(
-      [first, first + 2, first + 1, first + 1, first + 2, first + 3],
-      segment * 6,
-    );
+    indices.set([first, first + 2, first + 1, first + 1, first + 2, first + 3], segment * 6);
   }
 
-  for (let vertex = 0; vertex < vertexCount; vertex++)
-    colors.set([markColor.r, markColor.g, markColor.b, 0], vertex * 4);
+  for (let vertex = 0; vertex < vertexCount; vertex++) colors.set([markColor.r, markColor.g, markColor.b, 0], vertex * 4);
 
   const geometry = new BufferGeometry();
-  const positionAttribute = new BufferAttribute(positions, 3).setUsage(
-    DynamicDrawUsage,
-  );
-  const colorAttribute = new BufferAttribute(colors, 4).setUsage(
-    DynamicDrawUsage,
-  );
+  const positionAttribute = new BufferAttribute(positions, 3).setUsage(DynamicDrawUsage);
+  const colorAttribute = new BufferAttribute(colors, 4).setUsage(DynamicDrawUsage);
   geometry.setAttribute("position", positionAttribute);
   geometry.setAttribute("color", colorAttribute);
   geometry.setIndex(new BufferAttribute(indices, 1));
@@ -152,8 +129,7 @@ export function createSkidMarks(segmentCapacity: number): SkidMarks {
 
         for (let corner = 0; corner < 4; corner++) {
           const vertex = segment * 4 + corner;
-          colors[vertex * 4 + 3] =
-            maxMarkAlpha * (strengths[vertex] ?? 0) * fadeOut;
+          colors[vertex * 4 + 3] = maxMarkAlpha * (strengths[vertex] ?? 0) * fadeOut;
         }
       }
 

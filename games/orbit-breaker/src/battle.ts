@@ -122,19 +122,7 @@ for (let i = 0; i < controls.length - 1; i++) {
   for (let step = 0; step < 24; step++) {
     const t = step / 24;
     function coordinate(k: 0 | 1) {
-      return (
-        b[k] +
-        0.5 *
-          t *
-          (c[k] -
-            a[k] +
-            t *
-              (2 * a[k] -
-                5 * b[k] +
-                4 * c[k] -
-                d[k] +
-                t * (3 * (b[k] - c[k]) + d[k] - a[k])))
-      );
+      return b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
     }
     route.push({ x: coordinate(0), y: coordinate(1) });
   }
@@ -142,8 +130,7 @@ for (let i = 0; i < controls.length - 1; i++) {
 route.push({ x: 1094, y: 275 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const lengths = [0];
-for (let i = 1; i < route.length; i++)
-  lengths.push(lengths[i - 1]! + distance(route[i - 1]!, route[i]!));
+for (let i = 1; i < route.length; i++) lengths.push(lengths[i - 1]! + distance(route[i - 1]!, route[i]!));
 export const laneLength = lengths.at(-1)!;
 export function along(path: number, offset = 0) {
   const pos = Math.max(0, Math.min(laneLength, path));
@@ -186,13 +173,7 @@ export class Ship extends Unit {
   path: number;
   offset: number;
   hull: Hull;
-  constructor(
-    side: Side,
-    hull: Hull,
-    path: number,
-    offset: number,
-    scale: number,
-  ) {
+  constructor(side: Side, hull: Hull, path: number, offset: number, scale: number) {
     const { x, y, angle } = along(path, offset);
     super(x, y, side, Math.round(hull.hp * scale));
     this.hull = hull;
@@ -228,9 +209,7 @@ export class Battle {
   result: "Victory" | "Defeat" | null = null;
   private queue: { time: number; hull: Hull; side: Side }[] = [];
   get income() {
-    return (
-      5 + this.stations.reduce((total, t) => total + t.site.income * t.level, 0)
-    );
+    return 5 + this.stations.reduce((total, t) => total + t.site.income * t.level, 0);
   }
   get pending() {
     return this.queue.filter((entry) => entry.side === 1).length;
@@ -239,13 +218,7 @@ export class Battle {
     return t.site === sites[5] && this.fort.hp > 0;
   }
   build(t: Station) {
-    if (
-      this.blocked(t) ||
-      t.level >= 2 ||
-      this.credits < t.site.price ||
-      this.result
-    )
-      return false;
+    if (this.blocked(t) || t.level >= 2 || this.credits < t.site.price || this.result) return false;
     this.credits -= t.site.price;
     t.level++;
     return true;
@@ -268,12 +241,7 @@ export class Battle {
     this.wave++;
     this.remaining = wavePeriod;
     for (let group = 0; group < 2 + Math.floor(this.wave / 4); group++) {
-      const hull =
-        group % 3 === 0 || this.wave === 1
-          ? fleet[0]
-          : this.wave >= 5 && group % 3 === 1
-            ? fleet[2]
-            : fleet[1];
+      const hull = group % 3 === 0 || this.wave === 1 ? fleet[0] : this.wave >= 5 && group % 3 === 1 ? fleet[2] : fleet[1];
       this.order(hull, -1, group * 1.6);
     }
   }
@@ -310,31 +278,15 @@ export class Battle {
         life: 0.48,
         burst: true,
       });
-      if (target.side === -1)
-        this.credits +=
-          target instanceof Ship ? Math.ceil(target.hull.hp / 25) : 55;
+      if (target.side === -1) this.credits += target instanceof Ship ? Math.ceil(target.hull.hp / 25) : 55;
     }
   }
-  private defend(
-    tower: { reload: number },
-    origin: Point,
-    side: Side,
-    range: number,
-    power: number,
-    period: number,
-    dt: number,
-  ) {
+  private defend(tower: { reload: number }, origin: Point, side: Side, range: number, power: number, period: number, dt: number) {
     tower.reload -= dt;
     if (tower.reload > 0) return;
     let first: Ship | undefined;
     for (const s of this.ships) {
-      if (
-        s.side !== side &&
-        s.hp > 0 &&
-        distance(origin, s) <= range &&
-        (!first || side * (s.path - first.path) < 0)
-      )
-        first = s;
+      if (s.side !== side && s.hp > 0 && distance(origin, s) <= range && (!first || side * (s.path - first.path) < 0)) first = s;
     }
     if (first) {
       this.shoot(origin, first, power);
@@ -354,13 +306,7 @@ export class Battle {
       }
     }
     const core = s.side === 1 ? this.away : this.home;
-    if (
-      !target &&
-      s.side === 1 &&
-      this.fort.hp > 0 &&
-      distance(this.fort, s) < s.hull.range + 38
-    )
-      target = this.fort;
+    if (!target && s.side === 1 && this.fort.hp > 0 && distance(this.fort, s) < s.hull.range + 38) target = this.fort;
     if (!target && distance(s, core) <= s.hull.range + 38) target = core;
     if (target) {
       if (s.reload <= 0) {
@@ -372,13 +318,7 @@ export class Battle {
     }
     let step = s.hull.speed * dt;
     for (const other of this.ships) {
-      if (
-        other === s ||
-        other.side !== s.side ||
-        other.hp <= 0 ||
-        other.offset !== s.offset
-      )
-        continue;
+      if (other === s || other.side !== s.side || other.hp <= 0 || other.offset !== s.offset) continue;
       const gap = (other.path - s.path) * s.side;
       if (gap > 0) step = Math.min(step, Math.max(0, gap - 29));
     }
@@ -393,23 +333,11 @@ export class Battle {
     if (this.remaining <= 0) this.nextWave();
     this.deploy();
     this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
-    for (const u of [this.home, this.away, this.fort, ...this.ships])
-      u.flash -= dt;
+    for (const u of [this.home, this.away, this.fort, ...this.ships]) u.flash -= dt;
     this.defend(this.home, this.home, 1, 183, 8, 0.65, dt);
     this.defend(this.away, this.away, -1, 183, 9, 0.6, dt);
-    if (this.fort.hp > 0)
-      this.defend(this.fort, this.fort, -1, 210, 11, 0.63, dt);
-    for (const t of this.stations)
-      if (t.level)
-        this.defend(
-          t,
-          t.site,
-          1,
-          t.site.range,
-          t.site.power * t.level,
-          0.75,
-          dt,
-        );
+    if (this.fort.hp > 0) this.defend(this.fort, this.fort, -1, 210, 11, 0.63, dt);
+    for (const t of this.stations) if (t.level) this.defend(t, t.site, 1, t.site.range, t.site.power * t.level, 0.75, dt);
     for (const s of this.ships) if (s.hp > 0) this.advance(s, dt);
     this.ships = this.ships.filter((s) => s.hp > 0);
     if (!this.home.hp) this.result = "Defeat";

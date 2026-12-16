@@ -30,14 +30,7 @@ function logo() {
     Array.from("ORBIT BREAKER").forEach((letter, i) => {
       g.fillStyle = shadow ? "#57448f" : i < 5 ? "#fff7ff" : "#c29aff";
       glyphs[letter]?.forEach((bits, y) => {
-        for (let x = 0; x < 5; x++)
-          if (bits & (16 >> x))
-            g.fillRect(
-              29 + i * 6 + x + (i > 5 ? 1 : 0),
-              7 + y + Number(shadow),
-              1,
-              1,
-            );
+        for (let x = 0; x < 5; x++) if (bits & (16 >> x)) g.fillRect(29 + i * 6 + x + (i > 5 ? 1 : 0), 7 + y + Number(shadow), 1, 1);
       });
     });
   }
@@ -72,12 +65,7 @@ function message(text: string) {
   messageUntil = performance.now() + 1900;
 }
 function shortage(price: number) {
-  message(
-    "Need " +
-      Math.ceil(price - battle.credits) +
-      " more credits" +
-      (started ? "" : " · Start battle to earn"),
-  );
+  message("Need " + Math.ceil(price - battle.credits) + " more credits" + (started ? "" : " · Start battle to earn"));
   ping(150, 60);
 }
 function launch(i: number) {
@@ -85,8 +73,7 @@ function launch(i: number) {
   const hull = fleet[i]!;
   if (battle.buy(hull)) {
     ping(330 + i * 85, 880);
-    if (!started)
-      message(hull.name + " queued · " + battle.pending + " orders");
+    if (!started) message(hull.name + " queued · " + battle.pending + " orders");
   } else shortage(hull.price);
 }
 const coin = '<i class="coin"></i>';
@@ -94,15 +81,7 @@ const ships = fleet.map((hull, i) => {
   const btn = document.createElement("button");
   btn.className = "ship";
   btn.innerHTML =
-    "<kbd>" +
-    (i + 1) +
-    "</kbd><span>" +
-    hull.name +
-    (i === 0 ? " ×3" : "") +
-    '</span><span class="price">' +
-    coin +
-    hull.price +
-    "</span>";
+    "<kbd>" + (i + 1) + "</kbd><span>" + hull.name + (i === 0 ? " ×3" : "") + '</span><span class="price">' + coin + hull.price + "</span>";
   const sprite = craft(i, [0, 2, 3][i]!);
   sprite.style.setProperty("--width", [57, 74, 91][i] + "%");
   btn.prepend(sprite);
@@ -114,29 +93,16 @@ const ships = fleet.map((hull, i) => {
 });
 function description(t: Station) {
   if (battle.blocked(t)) return "Enemy station · Destroy it to claim this moon";
-  const label =
-    t.level === 0 ? "Build" : t.level === 1 ? "Upgrade" : "Max level";
+  const label = t.level === 0 ? "Build" : t.level === 1 ? "Upgrade" : "Max level";
   const level = Math.min(2, t.level + 1);
-  return (
-    label +
-    " · " +
-    t.site.kind +
-    " · +" +
-    t.site.income * level +
-    "/s · " +
-    t.site.power * level +
-    " damage per hit"
-  );
+  return label + " · " + t.site.kind + " · +" + t.site.income * level + "/s · " + t.site.power * level + " damage per hit";
 }
 const buttons = sites.map((site, i) => {
   const btn = document.createElement("button");
   btn.className = "site";
   btn.style.left = site.x / 12 + "%";
   btn.style.top = site.y / 5.5 + "%";
-  btn.style.setProperty(
-    "--radius",
-    String(site.radius + 5 + (i === 5 ? 9 : 0)),
-  );
+  btn.style.setProperty("--radius", String(site.radius + 5 + (i === 5 ? 9 : 0)));
   btn.onmouseenter = () => (selected = i);
   btn.onmouseleave = () => (selected = -1);
   btn.onclick = () => {
@@ -146,13 +112,7 @@ const buttons = sites.map((site, i) => {
       return;
     }
     if (battle.build(t)) {
-      message(
-        site.kind +
-          (t.level === 1 ? " occupied" : " upgraded") +
-          " · +" +
-          site.income +
-          " credits/s",
-      );
+      message(site.kind + (t.level === 1 ? " occupied" : " upgraded") + " · +" + site.income + " credits/s");
       ping(540, 1250, 0.23);
     } else shortage(site.price);
   };
@@ -168,20 +128,8 @@ function status() {
   setText("balance", String(Math.floor(battle.credits)));
   setText("rate", "+" + battle.income + "/s");
   setText("wave", "WAVE " + String(battle.wave || 1).padStart(2, "0"));
-  setText(
-    "time",
-    started
-      ? "00:" + String(Math.ceil(battle.remaining)).padStart(2, "0")
-      : "READY",
-  );
-  setText(
-    "order",
-    battle.pending
-      ? battle.pending + " queued"
-      : started
-        ? "Click to launch"
-        : "Click to queue",
-  );
+  setText("time", started ? "00:" + String(Math.ceil(battle.remaining)).padStart(2, "0") : "READY");
+  setText("order", battle.pending ? battle.pending + " queued" : started ? "Click to launch" : "Click to queue");
   setText(
     "tip",
     selected !== -1
@@ -204,9 +152,7 @@ function status() {
       node.querySelector("i")!.style.width = (u.hp / u.maxHp) * 100 + "%";
     }
   }
-  ships.forEach((s, i) =>
-    s.classList.toggle("short", battle.credits < fleet[i]!.price),
-  );
+  ships.forEach((s, i) => s.classList.toggle("short", battle.credits < fleet[i]!.price));
   buttons.forEach((btn, i) => {
     const t = battle.stations[i]!,
       enemy = battle.blocked(t);
@@ -215,36 +161,22 @@ function status() {
       btn.dataset.key = key;
       btn.classList.toggle("owned", t.level > 0);
       btn.classList.toggle("enemy", enemy);
-      btn.setAttribute(
-        "aria-label",
-        description(t) +
-          (enemy || t.level === 2 ? "" : " · " + t.site.price + " credits"),
-      );
+      btn.setAttribute("aria-label", description(t) + (enemy || t.level === 2 ? "" : " · " + t.site.price + " credits"));
       btn.innerHTML =
         '<span class="badge">' +
-        (enemy
-          ? "HOSTILE"
-          : t.level === 2
-            ? "<b>LV 2</b>"
-            : (t.level ? "<b>↑</b>" : "<b>+</b>") + coin + t.site.price) +
+        (enemy ? "HOSTILE" : t.level === 2 ? "<b>LV 2</b>" : (t.level ? "<b>↑</b>" : "<b>+</b>") + coin + t.site.price) +
         "</span>";
     }
-    btn.classList.toggle(
-      "short",
-      !enemy && t.level < 2 && battle.credits < t.site.price,
-    );
+    btn.classList.toggle("short", !enemy && t.level < 2 && battle.credits < t.site.price);
   });
 }
 function show(help = false) {
-  heading.textContent =
-    battle.result ?? (help ? "How to play" : "Battle paused");
+  heading.textContent = battle.result ?? (help ? "How to play" : "Battle paused");
   el("instructions").hidden = !help;
   el("summary").hidden = !battle.result;
   setText(
     "summary",
-    (battle.result === "Victory"
-      ? "Enemy core destroyed."
-      : "Your core fell.") +
+    (battle.result === "Victory" ? "Enemy core destroyed." : "Your core fell.") +
       " Wave " +
       battle.wave +
       " · " +
@@ -252,10 +184,7 @@ function show(help = false) {
       " seconds",
   );
   el("restart").hidden = !started || !!battle.result;
-  setText(
-    "close",
-    battle.result ? "Play again" : started ? "Resume" : "Got it",
-  );
+  setText("close", battle.result ? "Play again" : started ? "Resume" : "Got it");
   dialog.showModal();
 }
 function control() {
@@ -284,10 +213,7 @@ el("help").onclick = () => show(true);
 el("sound").onclick = () => {
   enabled = !enabled;
   el("sound").classList.toggle("muted", !enabled);
-  el("waves").setAttribute(
-    "d",
-    enabled ? "M16 8q4 4 0 8m3-11q7 7 0 14" : "M16 9l6 6m-6 0 6-6",
-  );
+  el("waves").setAttribute("d", enabled ? "M16 8q4 4 0 8m3-11q7 7 0 14" : "M16 9l6 6m-6 0 6-6");
   ping(600, 800);
 };
 el("speed").onclick = () => {
@@ -331,8 +257,7 @@ function frame(now: number) {
       battle.tick(1 / 60);
       accumulator -= 1 / 60;
     }
-    if (battle.wave !== wave && wave)
-      message("Wave " + battle.wave + " incoming");
+    if (battle.wave !== wave && wave) message("Wave " + battle.wave + " incoming");
     if (battle.effects.length && now - lastShot > 180) {
       const burst = battle.effects.some((e) => e.burst);
       ping(burst ? 170 : 810, burst ? 40 : 265, 0.14, burst ? 0.034 : 0.012);

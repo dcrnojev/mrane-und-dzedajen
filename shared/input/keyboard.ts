@@ -22,12 +22,10 @@ export function createKeyboard(target: Window = window): Keyboard {
     pressedSinceLastCheck.clear();
   });
 
-  const anyDown = (codes: readonly string[]) =>
-    codes.some((code) => pressed.has(code));
+  const anyDown = (codes: readonly string[]) => codes.some((code) => pressed.has(code));
 
   return {
-    axis: (negative, positive) =>
-      Number(anyDown(positive)) - Number(anyDown(negative)),
+    axis: (negative, positive) => Number(anyDown(positive)) - Number(anyDown(negative)),
     isDown: (code) => pressed.has(code),
     wasPressed: (code) => pressedSinceLastCheck.delete(code),
   };

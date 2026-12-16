@@ -1,11 +1,4 @@
-import {
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
-  Quaternion,
-  SphereGeometry,
-  Vector3,
-} from "three";
+import { InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from "three";
 import { canvasTexture } from "../canvasTexture";
 import { isAirborne, type Kart } from "../kart";
 import { sampleAt, trackHalfWidth, type Track } from "../track";
@@ -17,14 +10,7 @@ const swingAmplitude = trackHalfWidth + 3;
 const swingPeriodSeconds = 6.5;
 /** Seconds a kart ignores further bounces after one, so it isn't launched again while still touching the ball. */
 const bounceCooldownSeconds = 0.6;
-const stripeColors = [
-  "#ff4d4d",
-  "#ffffff",
-  "#2f80ed",
-  "#ffd21f",
-  "#ffffff",
-  "#27ae60",
-];
+const stripeColors = ["#ff4d4d", "#ffffff", "#2f80ed", "#ffd21f", "#ffffff", "#27ae60"];
 
 /** Giant beach balls rolling back and forth across the road. Touching one bounces the kart away and into the air. */
 export function createBeachBalls(track: Track): Hazards {
@@ -53,11 +39,7 @@ export function createBeachBalls(track: Track): Hazards {
     update(karts, elapsedSeconds) {
       crossings.forEach(({ phaseSeconds, sample }, index) => {
         const time = elapsedSeconds + phaseSeconds;
-        const { lateral, speed } = swing(
-          time,
-          swingAmplitude,
-          swingPeriodSeconds,
-        );
+        const { lateral, speed } = swing(time, swingAmplitude, swingPeriodSeconds);
         const hop = Math.abs(Math.sin(time * 2.6)) * 0.7;
         position
           .copy(sample.point)
@@ -80,16 +62,9 @@ export function createBeachBalls(track: Track): Hazards {
 
           lastBounceSeconds.set(kart, elapsedSeconds);
 
-          const ballSpeedTowardsKart =
-            speed * (sample.right.x * normal.x + sample.right.z * normal.z);
-          const kartSpeedTowardsBall = -(
-            kart.velocity.x * normal.x +
-            kart.velocity.z * normal.z
-          );
-          const impact = Math.max(
-            0,
-            ballSpeedTowardsKart + kartSpeedTowardsBall,
-          );
+          const ballSpeedTowardsKart = speed * (sample.right.x * normal.x + sample.right.z * normal.z);
+          const kartSpeedTowardsBall = -(kart.velocity.x * normal.x + kart.velocity.z * normal.z);
+          const impact = Math.max(0, ballSpeedTowardsKart + kartSpeedTowardsBall);
           const push = 10 + impact * 0.8;
           kart.velocity.x += normal.x * push;
           kart.velocity.z += normal.z * push;

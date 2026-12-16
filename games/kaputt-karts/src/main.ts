@@ -88,15 +88,10 @@ const playerInput = createPlayerInput(keyboard);
 const pauseMenu = createPauseMenu();
 const speedLines = createSpeedLines();
 addMenuLink();
-addHint(
-  "WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too",
-);
+addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
 
 const sunOffset = new Vector3(40, 70, 25);
-const [trackDefinition, roadster] = await Promise.all([
-  chooseTrack(),
-  loadRoadster(),
-]);
+const [trackDefinition, roadster] = await Promise.all([chooseTrack(), loadRoadster()]);
 const { theme } = trackDefinition;
 createSky(
   stage.scene,
@@ -125,10 +120,7 @@ const rendering = createRendering(stage, sun);
 
 const graphicsLabel = () => `Graphics: ${rendering.getQuality()}`;
 pauseMenu.addButton(graphicsLabel(), (button) => {
-  const next =
-    qualityLevels[
-      (qualityLevels.indexOf(rendering.getQuality()) + 1) % qualityLevels.length
-    ];
+  const next = qualityLevels[(qualityLevels.indexOf(rendering.getQuality()) + 1) % qualityLevels.length];
 
   if (next) rendering.setQuality(next);
 
@@ -160,13 +152,7 @@ const items = createItems(stage.scene, track, (event, kart) => {
 const drivers = new Map<Kart, AiDriver>();
 const karts = roster.map((setup, slot) => {
   const { index, lateral } = startingSlot(track, slot);
-  const kart = createKart(
-    setup,
-    track,
-    index,
-    lateral,
-    buildKartModel(roadster, setup.color, setup.hat),
-  );
+  const kart = createKart(setup, track, index, lateral, buildKartModel(roadster, setup.color, setup.hat));
   drivers.set(kart, createAiDriver(setup.skill));
   stage.scene.add(kart.model.root);
   return kart;
@@ -223,23 +209,13 @@ stage.start((deltaSeconds) => {
       ? idle
       : kart.isPlayer && kart.finishSeconds === null
         ? input.controls
-        : aiControls(
-            kart,
-            drivers.get(kart)!,
-            track,
-            player,
-            elapsedSeconds,
-            deltaSeconds,
-          );
+        : aiControls(kart, drivers.get(kart)!, track, player, elapsedSeconds, deltaSeconds);
 
     if (controls.useItem && kart.item) items.use(kart);
 
     updateKart(kart, controls, track, deltaSeconds);
     // Let the player rev on the grid while the countdown still holds the kart.
-    sounds.engine(
-      kart,
-      !racing && kart.isPlayer ? input.controls.throttle : controls.throttle,
-    );
+    sounds.engine(kart, !racing && kart.isPlayer ? input.controls.throttle : controls.throttle);
 
     if (kart.lapsCompleted >= lapCount && kart.finishSeconds === null) {
       kart.finishSeconds = raceSeconds;
@@ -264,13 +240,7 @@ stage.start((deltaSeconds) => {
   const standings = [...karts].sort(compareStandings);
   sounds.update(stage.camera, musicPhase(standings[0] === player));
   hud.update({
-    countdown: waitingForStart
-      ? null
-      : !racing
-        ? String(Math.ceil(countdownLeft))
-        : raceSeconds < 1
-          ? "GO!"
-          : null,
+    countdown: waitingForStart ? null : !racing ? String(Math.ceil(countdownLeft)) : raceSeconds < 1 ? "GO!" : null,
     item: player.item,
     starSeconds: player.starSeconds,
     lap: Math.max(1, Math.min(lapCount, player.lapsCompleted + 1)),
@@ -307,12 +277,7 @@ function honk(): void {
   sounds.honk(player);
 
   for (const kart of karts) {
-    if (
-      kart === player ||
-      kart.starSeconds > 0 ||
-      isAirborne(kart) ||
-      kart.position.distanceTo(player.position) > honkStartleDistance
-    )
+    if (kart === player || kart.starSeconds > 0 || isAirborne(kart) || kart.position.distanceTo(player.position) > honkStartleDistance)
       continue;
 
     kart.verticalSpeed = 6;
@@ -321,8 +286,7 @@ function honk(): void {
 }
 
 function compareStandings(a: Kart, b: Kart): number {
-  if (a.finishSeconds !== null && b.finishSeconds !== null)
-    return a.finishSeconds - b.finishSeconds;
+  if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
 
   if (a.finishSeconds !== null) return -1;
 
@@ -342,10 +306,7 @@ function chasePosition(): Vector3 {
 function followWithCamera(deltaSeconds: number): void {
   // The camera ignores spin-outs, so a jelly hit spins the kart on screen instead of whipping the view around.
   if (player.spinSeconds === 0) {
-    const turn = Math.atan2(
-      Math.sin(player.heading - cameraHeading),
-      Math.cos(player.heading - cameraHeading),
-    );
+    const turn = Math.atan2(Math.sin(player.heading - cameraHeading), Math.cos(player.heading - cameraHeading));
     cameraHeading += turn * (1 - Math.exp(-5 * deltaSeconds));
   }
 
@@ -353,8 +314,7 @@ function followWithCamera(deltaSeconds: number): void {
   // Smooth the height over ramps without letting speed push the kart into the distance.
   cameraAnchor.x = chase.x;
   cameraAnchor.z = chase.z;
-  cameraAnchor.y +=
-    (chase.y - cameraAnchor.y) * (1 - Math.exp(-8 * deltaSeconds));
+  cameraAnchor.y += (chase.y - cameraAnchor.y) * (1 - Math.exp(-8 * deltaSeconds));
   const shake = player.impactStrength * 0.6;
   stage.camera.position.set(
     cameraAnchor.x + Math.sin(elapsedSeconds * 53) * shake,
@@ -376,8 +336,7 @@ function followWithCamera(deltaSeconds: number): void {
     const dz = player.position.z - kart.position.z;
     const behind = dx * forwardX + dz * forwardZ;
     const sideways = Math.abs(dx * forwardZ - dz * forwardX);
-    kart.model.root.visible =
-      behind < 2 || behind > cameraDistance + 2 || sideways > 1.8;
+    kart.model.root.visible = behind < 2 || behind > cameraDistance + 2 || sideways > 1.8;
   }
 
   const boosting = player.boostSeconds > 0;
@@ -385,8 +344,7 @@ function followWithCamera(deltaSeconds: number): void {
   const targetFov = 56 + speedRatio * 10 + (boosting ? 7 : 0);
 
   if (Math.abs(stage.camera.fov - targetFov) > 0.1) {
-    stage.camera.fov +=
-      (targetFov - stage.camera.fov) * (1 - Math.exp(-6 * deltaSeconds));
+    stage.camera.fov += (targetFov - stage.camera.fov) * (1 - Math.exp(-6 * deltaSeconds));
     stage.camera.updateProjectionMatrix();
   }
 

@@ -1,11 +1,6 @@
 import "./trackSelect.css";
 import { buildTrack } from "./track";
-import {
-  findTrack,
-  hazardLabels,
-  tracks,
-  type TrackDefinition,
-} from "./tracks";
+import { findTrack, hazardLabels, tracks, type TrackDefinition } from "./tracks";
 
 const trackParameter = "track";
 const outlineSize = 160;
@@ -17,16 +12,13 @@ const svgNamespace = "http://www.w3.org/2000/svg";
  * the URL, so reloading the page races the same track again.
  */
 export function chooseTrack(): Promise<TrackDefinition> {
-  const requested = findTrack(
-    new URLSearchParams(location.search).get(trackParameter),
-  );
+  const requested = findTrack(new URLSearchParams(location.search).get(trackParameter));
 
   if (requested) return Promise.resolve(requested);
 
   return new Promise((resolve) => {
     const screen = element("div", "kk-track-select");
-    element("h1", "kk-track-select-title", screen).textContent =
-      "Choose a track";
+    element("h1", "kk-track-select-title", screen).textContent = "Choose a track";
     const cards = element("div", "kk-track-cards", screen);
 
     for (const definition of tracks) {
@@ -56,17 +48,13 @@ function trackCard(definition: TrackDefinition): HTMLButtonElement {
 
   card.appendChild(outline(definition));
   element("span", "kk-track-name", card).textContent = definition.name;
-  element("span", "kk-track-theme", card).textContent = theme.hazard
-    ? `${theme.name} · ${hazardLabels[theme.hazard]}`
-    : theme.name;
+  element("span", "kk-track-theme", card).textContent = theme.hazard ? `${theme.name} · ${hazardLabels[theme.hazard]}` : theme.name;
   return card;
 }
 
 /** The track's shape seen from above, turned half round like the minimap, with the start marked. */
 function outline(definition: TrackDefinition): SVGSVGElement {
-  const points = buildTrack(definition).samples.map(
-    (sample) => [-sample.point.x, -sample.point.z] as const,
-  );
+  const points = buildTrack(definition).samples.map((sample) => [-sample.point.x, -sample.point.z] as const);
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
   const minX = Math.min(...xs);
@@ -76,8 +64,7 @@ function outline(definition: TrackDefinition): SVGSVGElement {
   const scale = (outlineSize - outlineMargin * 2) / Math.max(width, height);
   const offsetX = (outlineSize - width * scale) / 2;
   const offsetY = (outlineSize - height * scale) / 2;
-  const toView = ([x, y]: readonly [number, number]) =>
-    [(x - minX) * scale + offsetX, (y - minY) * scale + offsetY] as const;
+  const toView = ([x, y]: readonly [number, number]) => [(x - minX) * scale + offsetX, (y - minY) * scale + offsetY] as const;
 
   const svg = document.createElementNS(svgNamespace, "svg");
   svg.setAttribute("viewBox", `0 0 ${outlineSize} ${outlineSize}`);
@@ -114,11 +101,7 @@ function outline(definition: TrackDefinition): SVGSVGElement {
   return svg;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  parent?: HTMLElement,
-): HTMLElementTagNameMap[K] {
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
   parent?.appendChild(node);

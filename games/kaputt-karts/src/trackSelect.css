@@ -39,12 +39,7 @@
   padding: 0.75rem 0.75rem 1rem;
   border: 3px solid rgb(255 255 255 / 25%);
   border-radius: 1rem;
-  background: linear-gradient(
-    to bottom,
-    var(--kk-sky-top),
-    var(--kk-sky-horizon) 55%,
-    var(--kk-ground) 55%
-  );
+  background: linear-gradient(to bottom, var(--kk-sky-top), var(--kk-sky-horizon) 55%, var(--kk-ground) 55%);
   color: #fff;
   font: inherit;
   text-shadow:

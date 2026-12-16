@@ -3,11 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export interface ModelLibrary {
   /** Places one instance of the named model per matrix, as one instanced mesh per material it uses. */
-  instanced(
-    name: string,
-    matrices: readonly Matrix4[],
-    options?: InstancingOptions,
-  ): Group;
+  instanced(name: string, matrices: readonly Matrix4[], options?: InstancingOptions): Group;
   names(): string[];
 }
 
@@ -29,20 +25,13 @@ export async function loadModelLibrary(url: string): Promise<ModelLibrary> {
       group.name = name;
       const meshes = models.get(name);
 
-      if (!meshes)
-        throw new Error(`The model library has no model named "${name}".`);
+      if (!meshes) throw new Error(`The model library has no model named "${name}".`);
 
       if (matrices.length === 0) return group;
 
       for (const mesh of meshes) {
-        const instances = new InstancedMesh(
-          mesh.geometry,
-          mesh.material,
-          matrices.length,
-        );
-        matrices.forEach((matrix, index) =>
-          instances.setMatrixAt(index, matrix),
-        );
+        const instances = new InstancedMesh(mesh.geometry, mesh.material, matrices.length);
+        matrices.forEach((matrix, index) => instances.setMatrixAt(index, matrix));
         instances.castShadow = options.castShadow ?? true;
         instances.receiveShadow = options.receiveShadow ?? true;
         instances.computeBoundingSphere();

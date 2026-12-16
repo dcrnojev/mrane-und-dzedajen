@@ -23,42 +23,16 @@ function noise(x: number, y: number) {
   return row(j) * (1 - v) + row(j + 1) * v;
 }
 function haze(x: number, y: number) {
-  return (
-    noise(x, y) * 0.49 +
-    noise(x * 2.15, y * 2.15) * 0.26 +
-    noise(x * 4.8, y * 4.8) * 0.16 +
-    noise(x * 10, y * 10) * 0.09
-  );
+  return noise(x, y) * 0.49 + noise(x * 2.15, y * 2.15) * 0.26 + noise(x * 4.8, y * 4.8) * 0.16 + noise(x * 10, y * 10) * 0.09;
 }
 export function sky() {
   const g = surface(720, 330);
-  const shades = [
-    "080b20",
-    "0b0e28",
-    "101232",
-    "151640",
-    "1d194c",
-    "281d60",
-    "372477",
-    "492989",
-    "61359a",
-    "8441a7",
-  ];
+  const shades = ["080b20", "0b0e28", "101232", "151640", "1d194c", "281d60", "372477", "492989", "61359a", "8441a7"];
   for (let y = 0; y < 330; y++)
     for (let x = 0; x < 720; x++) {
       const dust = haze(x / 67 + 5, y / 53);
-      const band = Math.exp(
-        -Math.pow(
-          (y - 195 + Math.sin((x - 100) / 106) * 129 + 100 * (dust - 0.5)) / 68,
-          2,
-        ),
-      );
-      const n =
-        1 +
-        band * 4.7 +
-        6 * (dust - 0.53) +
-        2 * (noise(x / 7, y / 7) - 0.5) +
-        rng() * 0.7;
+      const band = Math.exp(-Math.pow((y - 195 + Math.sin((x - 100) / 106) * 129 + 100 * (dust - 0.5)) / 68, 2));
+      const n = 1 + band * 4.7 + 6 * (dust - 0.53) + 2 * (noise(x / 7, y / 7) - 0.5) + rng() * 0.7;
       g.fillStyle = "#" + shades[Math.max(0, Math.min(9, Math.floor(n)))];
       g.fillRect(x, y, 1, 1);
     }
@@ -111,14 +85,7 @@ function world(index: number) {
         if (b > 0 !== front) continue;
         const d = Math.hypot(a, b * 3.65);
         if (d < 29 || d > 42 || (d > 36 && d < 38)) continue;
-        g.fillStyle =
-          d < 31
-            ? "#b65479"
-            : d < 33
-              ? "#ffab80"
-              : d < 36
-                ? "#ffdda0"
-                : "#df7e79";
+        g.fillStyle = d < 31 ? "#b65479" : d < 33 ? "#ffab80" : d < 36 ? "#ffdda0" : "#df7e79";
         if (!front && a > 0) g.fillStyle = "#87396b";
         g.fillRect(x + 43, y + 32, 1, 1);
       }
@@ -129,9 +96,7 @@ function world(index: number) {
       const u = x / rad,
         v = y / rad;
       const n = haze(u * 2 + 9 * index, v * 2 + 32);
-      const radius = rock
-        ? 0.68 + 0.64 * (noise(32 + index + u * 1.65, v * 1.65) - 0.25)
-        : 1;
+      const radius = rock ? 0.68 + 0.64 * (noise(32 + index + u * 1.65, v * 1.65) - 0.25) : 1;
       const d = Math.hypot(u, v);
       if (d > radius) continue;
       const z = Math.sqrt(Math.max(0, 1 - d * d));
@@ -149,15 +114,11 @@ function world(index: number) {
         if (noise(u * 3 + 13, 13 * v + z) > 0.8) light += 1.3;
       } else {
         const line = v + 0.21 * u + 0.14 * z;
-        light +=
-          Math.sin(line * 18) * 0.74 +
-          Math.cos(line * 39) * 0.48 +
-          (n - 0.5) * 2;
+        light += Math.sin(line * 18) * 0.74 + Math.cos(line * 39) * 0.48 + (n - 0.5) * 2;
         if (Math.hypot(u + 0.34, (line - 0.24) * 2) < 0.18) light -= 1.8;
       }
       if (!rock && d > 0.94) light += u + v < 0 ? 1.8 : 1.1;
-      g.fillStyle =
-        colors[Math.max(0, Math.min(7, Math.floor(light + rand() * 0.52)))]!;
+      g.fillStyle = colors[Math.max(0, Math.min(7, Math.floor(light + rand() * 0.52)))]!;
       g.fillRect(x + 43, y + 32, 1, 1);
     }
   ring(true);
@@ -210,22 +171,11 @@ const patterns = [
     "8873333555555443345555544555554",
     "..255442266778899955555467777765",
   ],
-  [
-    "...33..77..33",
-    "..3554.99.4553",
-    "..366644444663",
-    "..344555555443",
-    "77442567776524477",
-    "99553678987635599",
-    "77442567776524477",
-  ],
+  ["...33..77..33", "..3554.99.4553", "..366644444663", "..344555555443", "77442567776524477", "99553678987635599", "77442567776524477"],
 ];
 export function craft(model: number, team: number) {
   const rows = patterns[model]!;
-  const g = surface(
-    Math.max(...rows.map((s) => s.length)) + 2,
-    rows.length * 2 + 1,
-  );
+  const g = surface(Math.max(...rows.map((s) => s.length)) + 2, rows.length * 2 + 1);
   const colors = paint[team]!;
   for (const outline of [true, false]) {
     rows.forEach((row, y) =>
@@ -234,21 +184,14 @@ export function craft(model: number, team: number) {
         for (const iy of [y + 1, rows.length * 2 - 1 - y]) {
           g.fillStyle = colors[outline ? 0 : Number(value)]!;
           const size = outline ? 3 : 1;
-          g.fillRect(
-            x + 1 - (outline ? 1 : 0),
-            iy - (outline ? 1 : 0),
-            size,
-            size,
-          );
+          g.fillRect(x + 1 - (outline ? 1 : 0), iy - (outline ? 1 : 0), size, size);
         }
       }),
     );
   }
   return g.canvas;
 }
-export const vessels = [0, 1].map((side) =>
-  [0, 1, 2, 3].map((h) => craft(h, side)),
-);
+export const vessels = [0, 1].map((side) => [0, 1, 2, 3].map((h) => craft(h, side)));
 function citadel(side: number) {
   const g = surface(65, 65);
   const palette = paint[side]!;
