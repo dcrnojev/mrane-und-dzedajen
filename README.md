@@ -40,6 +40,16 @@ The new game appears in the menu on reload. Edit `games/space-race/src/main.ts` 
 Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`), so the newest
 version of every game is always playable at the repo's Pages link.
 
+## Install on a phone
+
+Open the HTTPS site in Chrome on Android and choose **Install and create shortcut → Install** from the menu.
+On iPhone, use **Share → Add to Home Screen** in Safari and enable **Open as Web App** if offered.
+The installed app opens the game menu. Once the first download finishes, the games also work offline.
+
+The Vite plugin in `scripts/pwa.ts` adds the same manifest to every page and generates `dist/sw.js` from the built files.
+Use `npm run build` and `npm run preview` to test offline play on localhost. The dev server skips worker registration.
+Close all open game and menu windows to let a downloaded update take over.
+
 ## Models from Blender
 
 - Keep the `.blend` source in the game's `assets-src/` and export to `assets/` as **glTF Binary (`.glb`)**, with
