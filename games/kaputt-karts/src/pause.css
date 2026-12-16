@@ -15,6 +15,8 @@
 
 .kk-pause-panel {
   width: min(20rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
   padding: 1.25rem 1.5rem 1.5rem;
   border-radius: 1rem;
   background: rgb(20 18 28 / 92%);
@@ -61,4 +63,24 @@
 .kk-pause-rows button:focus,
 .kk-pause-rows a:focus {
   background: #ff5a36;
+}
+
+@media (max-height: 440px) {
+  .kk-pause-panel {
+    padding: 0.6rem 1rem;
+  }
+
+  .kk-pause-panel h2 {
+    margin-bottom: 0.5rem;
+    font-size: 1.4rem;
+  }
+
+  .kk-pause-rows {
+    gap: 0.35rem;
+  }
+
+  .kk-pause-rows button,
+  .kk-pause-rows a {
+    padding: 0.4rem;
+  }
 }

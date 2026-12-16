@@ -1,5 +1,5 @@
 import "./hud.css";
-import { itemLabels, type ItemKind } from "./items";
+import { itemLabels, starDurationSeconds, type ItemKind } from "./items";
 import type { Kart } from "./kart";
 import type { Track } from "./track";
 
@@ -12,6 +12,7 @@ export interface HudState {
   position: number;
   prompt: string | null;
   raceSeconds: number;
+  starSeconds: number;
 }
 
 export interface Hud {
@@ -25,6 +26,9 @@ const minimapSize = 170;
 export function createHud(track: Track, kartCount: number): Hud {
   const root = element("div", "kk-hud");
   const lap = element("div", "kk-lap", root);
+  const star = element("div", "kk-star", root);
+  const starTime = element("span", "", star);
+  const starBar = element("div", "kk-star-bar", star);
   const position = element("div", "kk-position", root);
   const item = element("div", "kk-item", root);
   const countdown = element("div", "kk-countdown", root);
@@ -129,6 +133,11 @@ export function createHud(track: Track, kartCount: number): Hud {
       position.innerHTML = `${state.position}<small>${ordinalSuffix(state.position)} / ${kartCount}</small>`;
       item.textContent = state.item ? itemLabels[state.item] : "";
       item.classList.toggle("kk-visible", state.item !== null);
+      star.classList.toggle("kk-visible", state.starSeconds > 0);
+      if (state.starSeconds > 0) {
+        starTime.textContent = `★ Invincible  ${Math.ceil(state.starSeconds)}s`;
+        starBar.style.transform = `scaleX(${state.starSeconds / starDurationSeconds})`;
+      }
       countdown.textContent = state.countdown ?? "";
       countdown.classList.toggle("kk-visible", state.countdown !== null);
       prompt.textContent = state.prompt ?? "";

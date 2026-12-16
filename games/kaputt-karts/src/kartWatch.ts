@@ -113,6 +113,7 @@ export function createKartWatch(
 
     if (
       sample &&
+      kart.starSeconds === 0 &&
       history.wallCooldownSeconds === 0 &&
       Math.abs(lateral) >= wallLimit - wallContactTolerance
     ) {
@@ -162,6 +163,8 @@ export function createKartWatch(
 
     if (
       cooldown > 0 ||
+      a.starSeconds > 0 ||
+      b.starSeconds > 0 ||
       distance === 0 ||
       distance > kartRadius * 2 + bumpContactTolerance ||
       Math.abs(a.position.y - b.position.y) > maxBumpHeightGap

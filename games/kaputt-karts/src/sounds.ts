@@ -1,29 +1,29 @@
 import { Vector3, type Camera } from "three";
 import type { ItemEvent } from "./items";
-import { baseTopSpeed, forwardSpeed, type Kart } from "./kart";
+import { createExhaust, startEngine, type Engine } from "./engine";
+import { driftTier, type Kart } from "./kart";
 import type { KartState, KartWatch } from "./kartWatch";
+import { createMusic, type MusicPhase } from "./music";
+import { createReactions } from "./reactions";
+import type { PropSet } from "./tracks";
 
 export interface Sounds {
   beep(high: boolean): void;
-  /** The player's engine: 0 at rest to 1 at top speed. */
-  engine(speedRatio: number, boosting: boolean): void;
+  engine(kart: Kart, throttle: number): void;
+  engineLevel(): string;
+  toggleEngineLevel(): void;
+  musicLevel(): string;
+  cycleMusicLevel(): void;
+  setPaused(paused: boolean): void;
   /** Hears the karts' landings, hits, bumps and slides, and gives each driver a horn. */
-  follow(watch: KartWatch): void;
+  follow(watch: KartWatch, style: PropSet): void;
   /** Plays the kart's own horn; from its spot on the track unless it is the player. */
   honk(kart: Kart): void;
   item(event: ItemEvent, kart: Kart): void;
   isMuted(): boolean;
   toggleMute(): boolean;
   /** Call once per frame after the camera has moved. */
-  update(camera: Camera): void;
-}
-
-interface Engine {
-  filter: BiquadFilterNode;
-  gain: GainNode;
-  oscillators: OscillatorNode[];
-  /** Multiplies every frequency, so karts don't all drone on the same note. */
-  pitch: number;
+  update(camera: Camera, phase: MusicPhase): void;
 }
 
 interface Screech {
@@ -32,8 +32,8 @@ interface Screech {
 }
 
 interface KartVoice {
-  /** Null for the player, whose engine is the unpanned one driven by `engine()`. */
-  engine: Engine | null;
+  engine: Engine;
+  tier: number;
   panner: PannerNode | null;
   screech: Screech;
 }
@@ -52,6 +52,9 @@ type Horn = readonly Note[];
 
 const masterVolume = 0.6;
 const mutedStorageKey = "kaputt-karts.muted";
+const engineStorageKey = "kaputt-karts.engine";
+const musicStorageKey = "kaputt-karts.music";
+const musicLevels = { On: 0.68, Soft: 0.35, Off: 0 };
 const audibleDistance = 140;
 const pannerSettings: PannerOptions = {
   distanceModel: "inverse",
@@ -60,12 +63,14 @@ const pannerSettings: PannerOptions = {
   refDistance: 5,
   rolloffFactor: 1.3,
 };
-const aiEngineLoudness = 1.2;
 const screechSlip = 9;
 const fullScreechSlip = 16;
-const screechVolume = 0.11;
+const screechVolume = 0.29;
+const chargeNotes = [660, 880, 1100];
 const bumpHonkChance = 0.6;
 const bumpHonkCooldownSeconds = 2.5;
+const hardBumpSpeed = 12;
+const hardWallHitSpeed = 14;
 
 const note = (
   type: OscillatorType,
@@ -116,15 +121,23 @@ const horns: readonly Horn[] = [
   ],
 ];
 
-/** Synthesized with Web Audio, so the game ships no sound files. Browsers only allow audio after a key press or click. */
+/** Browsers only allow audio after a key press or click. */
 export function createSounds(): Sounds {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
   let screechNoise: AudioBufferSourceNode | null = null;
-  let playerEngine: Engine | null = null;
+  let exhaust: AudioBuffer | null = null;
+  let paused = false;
   let watch: KartWatch | null = null;
   let muted = localStorage.getItem(mutedStorageKey) === "true";
+  let lowEngine = localStorage.getItem(engineStorageKey) !== "Full";
+  const savedMusic = localStorage.getItem(musicStorageKey);
+  let musicLevel: keyof typeof musicLevels =
+    savedMusic === "Soft" || savedMusic === "Off" ? savedMusic : "On";
+  let musicStyle: PropSet | undefined;
+  let music: ReturnType<typeof createMusic> | undefined;
+  let playReaction: (() => void) | undefined;
 
   const voices = new Map<Kart, KartVoice>();
   const hornByKart = new Map<Kart, Horn>();
@@ -133,15 +146,31 @@ export function createSounds(): Sounds {
   const listenerForward = new Vector3();
   const listenerUp = new Vector3();
 
+  const level = () => (muted || paused || document.hidden ? 0 : masterVolume);
+  function refreshLevel() {
+    if (master && context)
+      master.gain.setTargetAtTime(level(), context.currentTime, 0.008);
+  }
+  document.addEventListener("visibilitychange", refreshLevel);
   const unlock = () => {
-    if (context) return;
+    if (context) {
+      if (context.state === "suspended") void context.resume();
+      return;
+    }
 
     context = new AudioContext();
     master = context.createGain();
-    master.gain.value = muted ? 0 : masterVolume;
-    master.connect(context.destination);
+    master.gain.value = level();
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -9;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 10;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.14;
+    master.connect(limiter).connect(context.destination);
+    playReaction = createReactions(context, master);
     noiseBuffer = createNoiseBuffer(context);
-    playerEngine = startEngine(context, master, 1);
+    exhaust = createExhaust(context);
     screechNoise = context.createBufferSource();
     screechNoise.buffer = noiseBuffer;
     screechNoise.loop = true;
@@ -150,6 +179,11 @@ export function createSounds(): Sounds {
 
   window.addEventListener("keydown", unlock);
   window.addEventListener("pointerdown", unlock);
+
+  const react = (kart: Kart) => {
+    if (kart.isPlayer && kart.finishSeconds === null && level() > 0)
+      playReaction?.();
+  };
 
   /** Where a sound about `kart` should go: straight out for the player, through a panner at its spot otherwise. */
   const outputFor = (kart: Kart, position: Vector3): AudioNode | null => {
@@ -260,7 +294,14 @@ export function createSounds(): Sounds {
   const voiceFor = (kart: Kart): KartVoice | null => {
     const existing = voices.get(kart);
 
-    if (existing || !context || !master || !screechNoise)
+    if (
+      existing ||
+      !context ||
+      !master ||
+      !screechNoise ||
+      !noiseBuffer ||
+      !exhaust
+    )
       return existing ?? null;
 
     const panner = kart.isPlayer
@@ -271,15 +312,23 @@ export function createSounds(): Sounds {
 
     const filter = context.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = 1800;
-    filter.Q.value = 7;
+    filter.frequency.value = 1150;
+    filter.Q.value = 6;
     const gain = context.createGain();
     gain.gain.value = 0;
     screechNoise.connect(filter).connect(gain).connect(output);
 
-    const pitch = 0.88 + (voices.size % 5) * 0.06;
+    const pitch = kart.isPlayer ? 1 : 0.84 + voices.size * 0.06;
     const voice: KartVoice = {
-      engine: kart.isPlayer ? null : startEngine(context, output, pitch),
+      engine: startEngine(
+        context,
+        output,
+        exhaust,
+        noiseBuffer,
+        pitch,
+        kart.isPlayer,
+      ),
+      tier: 0,
       panner,
       screech: { filter, gain },
     };
@@ -299,25 +348,24 @@ export function createSounds(): Sounds {
       voice.panner.positionZ.value = kart.position.z;
     }
 
-    if (voice.engine)
-      driveEngine(
-        voice.engine,
-        Math.min(1, Math.abs(forwardSpeed(kart)) / baseTopSpeed),
-        kart.boostSeconds > 0,
-        aiEngineLoudness,
-        now,
-      );
+    const tier = driftTier(kart);
+    const pitch = chargeNotes[tier - 1];
+    if (kart.isPlayer && tier > voice.tier && pitch) {
+      tone("sine", [pitch * 0.8, pitch, pitch], 0.2, 0.13);
+    }
+    voice.tier = tier;
 
     const slip = Math.abs(state.lateralSlip);
-    const screeching = state.onGround && !state.offRoad && slip > screechSlip;
-    const screech = screeching
-      ? Math.min(1, (slip - screechSlip) / (fullScreechSlip - screechSlip))
-      : 0;
-    voice.screech.gain.gain.setTargetAtTime(screech * screechVolume, now, 0.04);
+    const skid = (slip - screechSlip) / (fullScreechSlip - screechSlip);
+    const drift = kart.driftDirection ? 0.44 + 0.09 * tier : 0;
+    const screech =
+      state.onGround && !state.offRoad ? Math.min(1, Math.max(drift, skid)) : 0;
+    const volume = kart.isPlayer ? screechVolume : screechVolume * 0.45;
+    voice.screech.gain.gain.setTargetAtTime(screech * volume, now, 0.04);
     voice.screech.filter.frequency.setTargetAtTime(
-      1500 + screech * 700,
+      900 + screech * 850 + 95 * Math.sin(now * 28),
       now,
-      0.05,
+      0.035,
     );
   };
 
@@ -371,14 +419,32 @@ export function createSounds(): Sounds {
   return {
     beep: (high) => tone("square", [high ? 880 : 440], high ? 0.5 : 0.25, 0.15),
 
-    engine(speedRatio, boosting) {
-      if (!context || !playerEngine) return;
-
-      driveEngine(playerEngine, speedRatio, boosting, 1, context.currentTime);
+    engine(kart, throttle) {
+      voiceFor(kart)?.engine.drive(kart, throttle, lowEngine ? 0.65 : 1);
     },
 
-    follow(watchToFollow) {
+    engineLevel: () => (lowEngine ? "Low" : "Full"),
+    toggleEngineLevel() {
+      lowEngine = !lowEngine;
+      localStorage.setItem(engineStorageKey, lowEngine ? "Low" : "Full");
+    },
+
+    musicLevel: () => musicLevel,
+    cycleMusicLevel() {
+      musicLevel =
+        musicLevel === "On" ? "Soft" : musicLevel === "Soft" ? "Off" : "On";
+      localStorage.setItem(musicStorageKey, musicLevel);
+    },
+
+    setPaused(value) {
+      if (paused === value) return;
+      paused = value;
+      refreshLevel();
+    },
+
+    follow(watchToFollow, style) {
       watch = watchToFollow;
+      musicStyle = style;
       watch.karts.forEach((kart, index) => {
         const horn = horns[index % horns.length];
 
@@ -394,6 +460,7 @@ export function createSounds(): Sounds {
           noise(0.06, 0.3 * loudness, 1500, output);
           honkWhenBumped(a);
           honkWhenBumped(b);
+          if (closingSpeed >= hardBumpSpeed) react(a.isPlayer ? a : b);
         },
 
         hitWall(kart, speedIntoWall, contact) {
@@ -402,6 +469,7 @@ export function createSounds(): Sounds {
           tone("sine", [110, 55], 0.22, 0.4 * loudness, output);
           tone("triangle", [300, 180], 0.15, 0.12 * loudness, output);
           noise(0.12, 0.5 * loudness, 700, output);
+          if (speedIntoWall >= hardWallHitSpeed) react(kart);
         },
 
         landed(kart, fallSpeed) {
@@ -416,14 +484,13 @@ export function createSounds(): Sounds {
     honk: (kart) => honkFrom(kart, 0),
 
     item(event, kart) {
+      // The engine plays the boost blast for items, pads and mini-turbos alike.
+      if (event === "turbo") return;
       const output = outputFor(kart, kart.position);
 
       switch (event) {
         case "pickup":
           tone("triangle", [520, 780, 1040], 0.25, 0.15, output);
-          break;
-        case "turbo":
-          tone("sawtooth", [200, 900], 0.6, 0.1, output);
           break;
         case "jelly-drop":
           tone("sine", [300, 120], 0.3, 0.25, output);
@@ -434,6 +501,7 @@ export function createSounds(): Sounds {
         case "splat":
           noise(0.35, 0.5, 900, output);
           tone("sine", [500, 80], 0.4, 0.2, output);
+          react(kart);
           break;
       }
     },
@@ -444,18 +512,22 @@ export function createSounds(): Sounds {
       muted = !muted;
       localStorage.setItem(mutedStorageKey, String(muted));
 
-      if (master) master.gain.value = muted ? 0 : masterVolume;
+      refreshLevel();
 
       return muted;
     },
 
-    update(camera) {
-      if (!context || !watch) return;
+    update(camera, phase) {
+      if (!context || !watch || !master) return;
 
       placeListener(camera);
       const now = context.currentTime;
 
       for (const state of watch.states) updateVoice(state, now);
+      if (musicStyle && phase !== "grid" && (music || musicLevel !== "Off")) {
+        music ??= createMusic(context, master, musicStyle);
+        music(phase, musicLevels[musicLevel]);
+      }
     },
   };
 }
@@ -472,52 +544,4 @@ function createNoiseBuffer(context: AudioContext): AudioBuffer {
     data[index] = Math.random() * 2 - 1;
 
   return buffer;
-}
-
-function startEngine(
-  context: AudioContext,
-  destination: AudioNode,
-  pitch: number,
-): Engine {
-  const filter = context.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 300;
-
-  const gain = context.createGain();
-  gain.gain.value = 0;
-  filter.connect(gain).connect(destination);
-
-  const oscillators = (["sawtooth", "square"] as const).map((type, index) => {
-    const oscillator = context.createOscillator();
-    oscillator.type = type;
-    oscillator.frequency.value = 45 * pitch * (index === 0 ? 1 : 1.5);
-    oscillator.connect(filter);
-    oscillator.start();
-    return oscillator;
-  });
-
-  return { filter, gain, oscillators, pitch };
-}
-
-function driveEngine(
-  engine: Engine,
-  speedRatio: number,
-  boosting: boolean,
-  loudness: number,
-  now: number,
-): void {
-  const frequency = (45 + speedRatio * 95 + (boosting ? 35 : 0)) * engine.pitch;
-  engine.oscillators.forEach((oscillator, index) => {
-    oscillator.frequency.setTargetAtTime(
-      frequency * (index === 0 ? 1 : 1.5),
-      now,
-      0.05,
-    );
-  });
-  engine.filter.frequency.setTargetAtTime(300 + speedRatio * 900, now, 0.05);
-  engine.gain.gain.setTargetAtTime(
-    (0.05 + speedRatio * 0.05) * loudness,
-    now,
-    0.1,
-  );
 }

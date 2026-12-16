@@ -24,6 +24,31 @@
   white-space: nowrap;
 }
 
+.kk-star {
+  position: absolute;
+  top: 3.5rem;
+  left: 50%;
+  translate: -50% 0;
+  visibility: hidden;
+  width: 10.5rem;
+  padding: 0.3rem 0 0.55rem;
+  border: 2px solid #ffd21f;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: rgb(29 20 44 / 88%);
+  color: #ffe360;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.kk-star-bar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.3rem;
+  background: linear-gradient(90deg, #ff9125, #fff58b);
+  transform-origin: left;
+}
+
 .kk-position {
   position: absolute;
   bottom: 3.5rem;
@@ -171,6 +196,11 @@
 }
 
 @media (max-width: 600px) {
+  .kk-star {
+    top: auto;
+    bottom: 8.5rem;
+  }
+
   .kk-minimap {
     top: 3.25rem;
     width: 120px;

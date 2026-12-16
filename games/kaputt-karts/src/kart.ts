@@ -1,11 +1,6 @@
 import { Vector3 } from "three";
 import type { ItemKind } from "./items";
-import {
-  buildKartModel,
-  wheelSpin,
-  type HatStyle,
-  type KartModel,
-} from "./kartModel";
+import { wheelSpin, type HatStyle, type KartModel } from "./kartModel";
 import {
   findNearestIndex,
   lateralOffset,
@@ -51,6 +46,7 @@ export interface Kart {
   heading: number;
   /** 0 to 1: how hard the last landing, wall hit or bump jolted the kart; fades out over time. */
   impactStrength: number;
+  starSeconds: number;
   isPlayer: boolean;
   item: ItemKind | null;
   lapsCompleted: number;
@@ -144,10 +140,10 @@ export function createKart(
   track: Track,
   trackIndex: number,
   lateral: number,
+  model: KartModel,
 ): Kart {
   const sample = track.samples[trackIndex]!;
   const position = sample.point.clone().addScaledVector(sample.right, lateral);
-  const model = buildKartModel(setup.color, setup.hat);
   // Yaw first, then pitch, so ramp tilts and flips turn around the kart's own sideways axis.
   model.root.rotation.order = "YXZ";
 
@@ -161,6 +157,7 @@ export function createKart(
     groundPitch: 0,
     heading: Math.atan2(sample.forward.x, sample.forward.z),
     impactStrength: 0,
+    starSeconds: 0,
     isPlayer: setup.isPlayer,
     item: null,
     lapsCompleted: -1,
@@ -216,6 +213,7 @@ export function updateKart(
   let across = kart.velocity.dot(right);
 
   const onGround = !isAirborne(kart);
+  kart.starSeconds = Math.max(0, kart.starSeconds - deltaSeconds);
   const offTrack =
     Math.abs(lateralOffset(track, kart.position, kart.trackIndex)) >
     trackHalfWidth;
@@ -296,6 +294,8 @@ export function resolveKartCollisions(karts: Kart[]): void {
     for (let j = i + 1; j < karts.length; j++) {
       const a = karts[i]!;
       const b = karts[j]!;
+      if (a.starSeconds > 0 || b.starSeconds > 0) continue;
+
       const dx = b.position.x - a.position.x;
       const dz = b.position.z - a.position.z;
       const distance = Math.hypot(dx, dz);
@@ -339,7 +339,8 @@ export function syncKartModel(
   deltaSeconds: number,
   elapsedSeconds: number,
 ): void {
-  const { body, pupils, propeller, root, wheels } = kart.model;
+  const { driver, frame, pupils, propeller, root, wheels } = kart.model;
+  kart.model.contactShadow.visible = !isAirborne(kart);
   const along = forwardSpeed(kart);
 
   const trickAngle = kart.trick
@@ -366,24 +367,31 @@ export function syncKartModel(
     -0.45,
     Math.min(0.45, kart.squash + kart.squashVelocity * deltaSeconds),
   );
-  body.scale.set(1 - kart.squash * 0.5, 1 + kart.squash, 1 - kart.squash * 0.5);
+  driver.scale.set(
+    1 - kart.squash * 0.5,
+    1 + kart.squash,
+    1 - kart.squash * 0.5,
+  );
 
   const targetLean =
     kart.steer * Math.min(1, Math.abs(along) / baseTopSpeed) * 0.22;
-  body.rotation.z +=
-    (targetLean - body.rotation.z) * Math.min(1, 8 * deltaSeconds);
-  body.rotation.x = Math.max(
+  driver.rotation.z +=
+    (targetLean - driver.rotation.z) * Math.min(1, 8 * deltaSeconds);
+  driver.rotation.x = Math.max(
     -0.35,
     Math.min(0.35, -kart.verticalSpeed * 0.025),
   );
-  body.rotation.y +=
-    (-kart.driftDirection * driftBodyYaw - body.rotation.y) *
+  frame.rotation.y +=
+    (-kart.driftDirection * driftBodyYaw - frame.rotation.y) *
     Math.min(1, 10 * deltaSeconds);
 
-  for (const wheel of wheels)
+  for (const wheel of wheels) {
+    if (wheel.position.z > 0)
+      wheel.rotation.y = -kart.steer * 0.27 - frame.rotation.y;
     wheel.rotation.x += wheelSpin(along * deltaSeconds);
+  }
 
-  const jiggle = 0.03 + Math.min(0.06, Math.abs(kart.squashVelocity) * 0.02);
+  const jiggle = 0.009 + Math.min(0.033, Math.abs(kart.squashVelocity) * 0.01);
   pupils.forEach(({ mesh, rest }, index) => {
     mesh.position.x =
       rest.x + Math.sin(elapsedSeconds * 11 + index * 2.1) * jiggle;
@@ -616,6 +624,12 @@ function keepInsideWalls(kart: Kart, track: Track): void {
   const speedIntoWall = kart.velocity.dot(right) * outward;
 
   if (speedIntoWall > 0) {
+    if (kart.starSeconds > 0) {
+      // Slide along the boundary without the usual bounce, drag or camera jolt.
+      kart.velocity.addScaledVector(right, -speedIntoWall * outward);
+      return;
+    }
+
     kart.velocity.addScaledVector(right, -speedIntoWall * 1.5 * outward);
     kart.velocity.multiplyScalar(0.8);
     kart.squashVelocity += Math.min(speedIntoWall, 20) * 0.1;

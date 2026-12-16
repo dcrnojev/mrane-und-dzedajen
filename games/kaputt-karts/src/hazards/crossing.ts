@@ -13,6 +13,8 @@ export function pushKartOut(
   obstacleZ: number,
   obstacleRadius: number,
 ): ContactNormal | null {
+  if (kart.starSeconds > 0) return null;
+
   const dx = kart.position.x - obstacleX;
   const dz = kart.position.z - obstacleZ;
   const distance = Math.hypot(dx, dz);

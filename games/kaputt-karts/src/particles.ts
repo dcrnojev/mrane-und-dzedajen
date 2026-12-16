@@ -21,6 +21,8 @@ export const particleShapes = {
   confetti: 2,
   /** A solid round drop. */
   blob: 3,
+  /** A hot, narrow streak with a soft halo. */
+  spark: 4,
 } as const;
 
 export type ParticleShape = keyof typeof particleShapes;
@@ -97,9 +99,14 @@ const fragmentShader = /* glsl */ `
       float flip = max(abs(cos(vAngle * 1.7)), 0.15);
       coverage = step(abs(turned.x), 0.6) * step(abs(turned.y), 0.35 * flip);
       color *= 0.75 + 0.25 * flip;
-    } else {
+    } else if (vShape < 3.5) {
       coverage = 1.0 - smoothstep(0.7, 1.0, distanceSquared);
       color *= 1.0 - 0.25 * smoothstep(0.2, 1.0, distanceSquared);
+    } else {
+      vec2 streak = vec2(dot(p, vec2(cos(vAngle), sin(vAngle))), dot(p, vec2(-sin(vAngle), cos(vAngle))) * 7.0);
+      float core = 1.0 - smoothstep(0.0, 1.0, dot(streak, streak));
+      coverage = core + 0.22 * (1.0 - smoothstep(0.0, 1.0, distanceSquared));
+      color = vTint * (1.0 + 2.8 * core);
     }
 
     float opacity = coverage * vAlpha;
@@ -292,7 +299,8 @@ function fade(shape: number, progress: number): number {
   if (shape === particleShapes.puff)
     return Math.min(1, progress * 8) * (1 - progress);
 
-  if (shape === particleShapes.glow) return 1 - progress;
+  if (shape === particleShapes.glow || shape === particleShapes.spark)
+    return 1 - progress;
 
   return Math.min(1, (1 - progress) * 4);
 }

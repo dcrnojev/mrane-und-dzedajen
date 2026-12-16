@@ -12,13 +12,17 @@ import { sampleAt, type Track } from "./track";
 
 export type ItemKind = "turbo" | "jelly" | "boing";
 
+export const starDurationSeconds = 16;
+const starChance = 0.1;
+
 export const itemLabels: Record<ItemKind, string> = {
   boing: "🦘 Boing",
   jelly: "🟢 Jelly",
   turbo: "🚀 Turbo",
 };
 
-export type ItemEvent = "pickup" | "turbo" | "jelly-drop" | "boing" | "splat";
+export type ItemEvent =
+  "pickup" | "turbo" | "jelly-drop" | "boing" | "splat" | "star";
 
 export interface Items {
   update(karts: Kart[], elapsedSeconds: number): void;
@@ -111,9 +115,20 @@ export function createItems(
 
         if (!collector) return;
 
+        box.respawnAtSeconds = elapsedSeconds + boxRespawnSeconds;
+        if (
+          collector.starSeconds === 0 &&
+          collector.finishSeconds === null &&
+          Math.random() < starChance
+        ) {
+          collector.starSeconds = starDurationSeconds;
+          collector.spinSeconds = 0;
+          onEvent("star", collector);
+          return;
+        }
+
         collector.item =
           itemKinds[Math.floor(Math.random() * itemKinds.length)]!;
-        box.respawnAtSeconds = elapsedSeconds + boxRespawnSeconds;
         onEvent("pickup", collector);
       });
 
@@ -124,6 +139,7 @@ export function createItems(
 
         const victim = karts.find(
           (kart) =>
+            kart.starSeconds === 0 &&
             !isAirborne(kart) &&
             kart.spinSeconds === 0 &&
             distanceXZ(kart, jelly.mesh) < jellyHitDistance,
