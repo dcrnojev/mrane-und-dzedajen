@@ -1,5 +1,6 @@
 import type { Keyboard } from "#shared/input/keyboard";
 import type { KartControls } from "./kart";
+import type { TouchControls } from "./touch";
 
 export interface MenuInput {
   back: boolean;
@@ -10,6 +11,7 @@ export interface MenuInput {
 
 export interface InputSnapshot {
   controls: KartControls;
+  honkPressed: boolean;
   /** Gamepad menu navigation; the keyboard works the menu through normal focus instead. */
   menu: MenuInput;
   pausePressed: boolean;
@@ -51,30 +53,34 @@ const stickDeadZone = 0.18;
 const menuStickThreshold = 0.6;
 const driftKeys = ["ShiftLeft", "ShiftRight"];
 
-/** Merges the keyboard and the first connected gamepad into the game's controls. */
-export function createPlayerInput(keyboard: Keyboard): PlayerInput {
+/** Merges the keyboard, touch buttons and the first connected gamepad. */
+export function createPlayerInput(keyboard: Keyboard, touch?: TouchControls): PlayerInput {
   let previousPad: PadState | null = null;
 
   return {
     read() {
       const pad = readGamepad();
+      const buttons = touch?.read();
       const padPressed = (button: PadButton) => pad !== null && pad.buttons[button] && !(previousPad?.buttons[button] ?? false);
       const driftKeyPressed = driftKeys.filter((code) => keyboard.wasPressed(code)).length > 0;
+      const steer = keyboard.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]);
+      const throttle = keyboard.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
 
       const snapshot: InputSnapshot = {
         controls: {
-          drift: driftKeys.some((code) => keyboard.isDown(code)) || (pad?.buttons.drift ?? false),
-          steer: strongest(keyboard.axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]), pad?.steer ?? 0),
-          throttle: strongest(keyboard.axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]), (pad?.gas ?? 0) - (pad?.brake ?? 0)),
-          trick: driftKeyPressed || padPressed("drift"),
-          useItem: keyboard.wasPressed("Space") || padPressed("item"),
+          drift: driftKeys.some((code) => keyboard.isDown(code)) || !!pad?.buttons.drift || !!buttons?.drift,
+          steer: strongest(steer || buttons?.steer || 0, pad?.steer ?? 0),
+          throttle: strongest(throttle, (pad?.gas ?? 0) - (pad?.brake ?? 0)) || buttons?.throttle || 0,
+          trick: driftKeyPressed || padPressed("drift") || !!buttons?.trick,
+          useItem: keyboard.wasPressed("Space") || padPressed("item") || !!buttons?.useItem,
         },
+        honkPressed: keyboard.wasPressed("KeyH") || !!buttons?.honk,
         menu: {
           back: padPressed("back"),
           confirm: padPressed("confirm"),
           move: Number(padPressed("menuDown")) - Number(padPressed("menuUp")),
         },
-        pausePressed: keyboard.wasPressed("Escape") || padPressed("pause"),
+        pausePressed: keyboard.wasPressed("Escape") || padPressed("pause") || !!buttons?.pause,
       };
 
       previousPad = pad;

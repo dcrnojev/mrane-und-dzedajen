@@ -1,0 +1,159 @@
+.kk-controls {
+  --pad: clamp(0.5rem, 3vmin, 1.5rem);
+  --key: clamp(3.25rem, 16vmin, 5rem);
+  --gap: clamp(0.35rem, 2vmin, 0.8rem);
+  position: fixed;
+  inset: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom));
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.kk-controls button {
+  position: absolute;
+  bottom: 0;
+  width: var(--key);
+  height: var(--key);
+  padding: 0;
+  border: 2px solid rgb(255 255 255 / 75%);
+  border-radius: 30%;
+  background: rgb(25 19 43 / 78%);
+  box-shadow: 0 3px 0 rgb(12 8 24 / 50%);
+  color: white;
+  font:
+    italic 900 clamp(0.8rem, 3.8vmin, 1.1rem) system-ui,
+    sans-serif;
+  text-shadow: 0 1px 2px #15121f;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.kk-controls .kk-left-button,
+.kk-controls .kk-right-button {
+  left: 0;
+  font-size: calc(0.55 * var(--key));
+  font-style: normal;
+}
+
+.kk-controls .kk-right-button {
+  left: calc(var(--key) + var(--gap));
+}
+
+.kk-controls .kk-gas-button {
+  right: 0;
+  background: #e44320;
+}
+
+.kk-controls .kk-gas-button[aria-pressed="true"] {
+  background: #087552;
+  border-color: #9fffd4;
+}
+
+.kk-brake-button,
+.kk-item-button {
+  right: calc(var(--key) + var(--gap));
+}
+
+.kk-controls .kk-drift-button,
+.kk-controls .kk-honk-button,
+.kk-controls .kk-item-button {
+  bottom: calc(var(--key) + var(--gap));
+  height: max(2.75rem, var(--key) * 0.8);
+}
+
+.kk-controls .kk-honk-button {
+  left: 0;
+}
+
+.kk-controls .kk-drift-button {
+  right: 0;
+  color: #ffd21f;
+}
+
+.kk-controls .kk-pause-button {
+  top: 0;
+  right: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.25rem;
+  font-style: normal;
+}
+
+.kk-controls .kk-ready,
+.kk-controls button.kk-held {
+  background: #ffd21f;
+  color: #20192f;
+  text-shadow: none;
+}
+
+.kk-controls button.kk-held {
+  translate: 0 2px;
+  box-shadow: none;
+}
+
+body:has(.kk-controls) {
+  &:has(.kk-controls:not([hidden])) .hud-menu-link,
+  .kk-hud:has(.kk-results.kk-visible) > :not(.kk-results),
+  .kk-item,
+  .kk-muted {
+    display: none;
+  }
+
+  .kk-position {
+    top: 0.75rem;
+    bottom: auto;
+    left: 0.75rem;
+    font-size: 2.25rem;
+  }
+
+  .kk-position small {
+    font-size: 1rem;
+  }
+
+  .kk-lap {
+    top: 1rem;
+    font-size: clamp(0.8rem, 3.6vmin, 1rem);
+    padding-inline: 0.6rem;
+  }
+
+  .kk-minimap {
+    top: 4.5rem;
+    width: clamp(4rem, 21vmin, 8rem);
+    height: auto;
+  }
+
+  .kk-star {
+    top: 3.5rem;
+    bottom: auto;
+    width: 8rem;
+    font-size: 0.85rem;
+  }
+
+  .kk-prompt {
+    font-size: clamp(1.2rem, 5vmin, 2rem);
+  }
+
+  .kk-countdown {
+    font-size: 18vmin;
+  }
+
+  .kk-results {
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+  }
+
+  @media (orientation: landscape) and (max-height: 460px) {
+    .kk-results {
+      max-width: calc(100vw - 12rem);
+      padding: 0.75rem 1rem;
+    }
+
+    .kk-results h2,
+    .kk-results ol {
+      margin-bottom: 0.4rem;
+    }
+  }
+}

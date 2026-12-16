@@ -1,4 +1,4 @@
-import { DirectionalLight, Vector3 } from "three";
+import { DirectionalLight, MathUtils, Vector3 } from "three";
 import { createStage } from "#shared/engine/stage";
 import { createKeyboard } from "#shared/input/keyboard";
 import { addHint, addMenuLink } from "#shared/ui/hud";
@@ -32,6 +32,7 @@ import { createScenery } from "./scenery";
 import { createSky } from "./sky";
 import { createSounds } from "./sounds";
 import { createSpeedLines } from "./speedLines";
+import { createTouchControls } from "./touch";
 import { buildTrack, createTrackMeshes } from "./track";
 import { chooseTrack } from "./trackSelect";
 
@@ -84,11 +85,11 @@ stage.camera.updateProjectionMatrix();
 
 const keyboard = createKeyboard();
 const sounds = createSounds();
-const playerInput = createPlayerInput(keyboard);
 const pauseMenu = createPauseMenu();
 const speedLines = createSpeedLines();
 addMenuLink();
-addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
+const hasTouch = matchMedia("(any-pointer: coarse)").matches;
+if (!hasTouch) addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
 
 const sunOffset = new Vector3(40, 70, 25);
 const [trackDefinition, roadster] = await Promise.all([chooseTrack(), loadRoadster()]);
@@ -160,6 +161,8 @@ const karts = roster.map((setup, slot) => {
 
 const player = karts.find((kart) => kart.isPlayer)!;
 const hud = createHud(track, karts.length);
+const touch = hasTouch ? createTouchControls() : undefined;
+const playerInput = createPlayerInput(keyboard, touch);
 const kartWatch = createKartWatch(track, karts);
 const effects = createEffects(stage.scene, kartWatch);
 sounds.follow(kartWatch, theme.props);
@@ -179,6 +182,19 @@ let raceSeconds = 0;
 let muted = sounds.isMuted();
 let cameraHeading = player.heading;
 
+const soundLabel = () => (muted ? "Unmute" : "Mute");
+const soundButton = touch && pauseMenu.addButton(soundLabel(), toggleMute);
+function toggleMute() {
+  muted = sounds.toggleMute();
+  if (soundButton) soundButton.textContent = soundLabel();
+}
+
+if (touch) {
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && !pauseMenu.isOpen() && player.finishSeconds === null) pauseMenu.toggle();
+  });
+}
+
 const cameraDistance = 6.6;
 const cameraAnchor = chasePosition();
 stage.camera.position.copy(cameraAnchor);
@@ -187,8 +203,9 @@ stage.start((deltaSeconds) => {
   const input = playerInput.read();
 
   if (input.pausePressed) pauseMenu.toggle();
-  if (keyboard.wasPressed("KeyM")) muted = sounds.toggleMute();
+  if (keyboard.wasPressed("KeyM")) toggleMute();
   sounds.setPaused(pauseMenu.isOpen());
+  touch?.setVisible(!pauseMenu.isOpen() && player.finishSeconds === null);
 
   if (pauseMenu.isOpen()) {
     pauseMenu.navigate(input.menu);
@@ -202,7 +219,7 @@ stage.start((deltaSeconds) => {
   else if (racing) raceSeconds += deltaSeconds;
   else runCountdown(deltaSeconds);
 
-  if (keyboard.wasPressed("KeyH")) honk();
+  if (input.honkPressed) honk();
 
   for (const kart of karts) {
     const controls = !racing
@@ -247,10 +264,11 @@ stage.start((deltaSeconds) => {
     lapCount,
     muted,
     position: standings.indexOf(player) + 1,
-    prompt: waitingForStart ? "Hold W or ↑ to start" : null,
+    prompt: waitingForStart ? (touch ? "Tap Gas to start" : "Hold W or ↑ to start") : null,
     raceSeconds: player.finishSeconds ?? raceSeconds,
   });
   hud.drawMinimap(karts);
+  touch?.setItem(player.item);
 
   if (player.finishSeconds !== null) hud.showResults(standings);
 }, rendering.render);
@@ -341,7 +359,10 @@ function followWithCamera(deltaSeconds: number): void {
 
   const boosting = player.boostSeconds > 0;
   const speedRatio = Math.min(1, Math.abs(forwardSpeed(player)) / baseTopSpeed);
-  const targetFov = 56 + speedRatio * 10 + (boosting ? 7 : 0);
+  // Keep the road visible on both sides of the kart in portrait.
+  const portraitFov = 2 * Math.atan(Math.tan(MathUtils.degToRad(22)) / stage.camera.aspect);
+  const baseFov = touch ? MathUtils.clamp(MathUtils.radToDeg(portraitFov), 56, 85) : 56;
+  const targetFov = baseFov + speedRatio * 10 + (boosting ? 7 : 0);
 
   if (Math.abs(stage.camera.fov - targetFov) > 0.1) {
     stage.camera.fov += (targetFov - stage.camera.fov) * (1 - Math.exp(-6 * deltaSeconds));

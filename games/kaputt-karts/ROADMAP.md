@@ -75,7 +75,6 @@ what's next, not what's done.
 
 ## Later
 
-- Touch controls for phones, as `shared/input/touch.ts`.
 - Local split-screen for two players, then online multiplayer.
 - AI drivers that aim for item boxes and steer around Jelly blobs and hazards (`ai.ts`).
 
