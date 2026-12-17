@@ -1,0 +1,91 @@
+.og-touch {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.og-touch[hidden] {
+  display: none;
+}
+
+.og-stick-area {
+  position: absolute;
+  top: 3.5rem;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.og-stick-base {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 2px solid rgb(255 255 255 / 40%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 25%);
+  opacity: 0;
+}
+
+.og-stick-active {
+  opacity: 1;
+}
+
+.og-stick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%);
+}
+
+.og-touch button {
+  position: absolute;
+  width: clamp(4rem, 18vmin, 5.5rem);
+  height: clamp(4rem, 18vmin, 5.5rem);
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: rgb(20 24 38 / 75%);
+  color: #fff;
+  font:
+    700 clamp(0.8rem, 3.6vmin, 1rem) system-ui,
+    sans-serif;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.og-touch .og-throw-button {
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  background: rgb(240 240 232 / 85%);
+  color: #1d2230;
+}
+
+.og-touch .og-sneak-button {
+  right: calc(max(1rem, env(safe-area-inset-right)) + clamp(4rem, 18vmin, 5.5rem) + 0.75rem);
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.og-touch .og-sneak-button[aria-pressed="true"] {
+  background: #3f8f5a;
+  border-color: #b8ffd0;
+}
+
+.og-touch .og-pause-button {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6rem;
+  font-size: 1.1rem;
+}

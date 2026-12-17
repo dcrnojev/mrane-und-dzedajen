@@ -16,7 +16,7 @@ import {
 } from "three";
 import { canvasTexture } from "../canvasTexture";
 import { poseMatrix } from "../poseMatrix";
-import { seededRandom } from "../seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import { sampleAt, trackHalfWidth, wallDistance, type Track, type TrackSample } from "../track";
 import type { TrackTheme } from "../tracks";
 import type { Placement } from "./placement";

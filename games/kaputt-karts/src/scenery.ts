@@ -16,7 +16,7 @@ import { meadowProps } from "./props/meadow";
 import { createPlacement, groundSize } from "./props/placement";
 import { snowProps } from "./props/snow";
 import { createTrackside } from "./props/trackside";
-import { seededRandom } from "./seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import { trackHalfWidth, wallDistance, type Track } from "./track";
 import type { TrackTheme } from "./tracks";
 

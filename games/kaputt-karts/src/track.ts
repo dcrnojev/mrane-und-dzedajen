@@ -14,7 +14,7 @@ import {
   type CanvasTexture,
 } from "three";
 import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
-import { seededRandom } from "./seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import type { TrackDefinition, TrackTheme } from "./tracks";
 
 export const trackHalfWidth = 9;

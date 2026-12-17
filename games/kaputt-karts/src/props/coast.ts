@@ -2,7 +2,7 @@ import { Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RepeatWrapping,
 import propsUrl from "../../assets/sunburn-bay-props.glb";
 import { canvasTexture } from "../canvasTexture";
 import { loadModelLibrary, type ModelLibrary } from "../models";
-import { seededRandom } from "../seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import { ribbonGeometry, sampleAt, trackHalfWidth, wallDistance, type Track } from "../track";
 import { createCoast, createTerrain, createWater, waterLevel, type Coast } from "./coastTerrain";
 import { createPlacement, type Placement } from "./placement";

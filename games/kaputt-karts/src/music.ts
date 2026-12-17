@@ -1,5 +1,5 @@
 import { scores } from "./scores";
-import { seededRandom } from "./seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import type { PropSet } from "./tracks";
 
 export type MusicPhase = "grid" | "countdown" | "race" | "final" | "win" | "finish";
