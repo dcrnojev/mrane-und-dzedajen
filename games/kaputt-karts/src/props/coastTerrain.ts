@@ -11,7 +11,7 @@ import {
 } from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { canvasTexture, paintSpeckledSurface } from "../canvasTexture";
-import { seededRandom } from "../seededRandom";
+import { seededRandom } from "#shared/math/seededRandom";
 import { trackHalfWidth, wallDistance, type Track } from "../track";
 import type { Footprint } from "./placement";
 
