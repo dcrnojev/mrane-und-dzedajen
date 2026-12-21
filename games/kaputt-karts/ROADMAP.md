@@ -13,8 +13,6 @@ what's next, not what's done.
 ## Tuning
 
 - **Check drift feedback** in tight corners and counter-steered drifts. Tune the shared skid strength in `kartWatch.ts`.
-- **Asphalt texture** reads as coarse gravel close to the camera (`canvasTexture.ts` and the road surface in
-  `track.ts`).
 - **Bloom strength** and the flame brightness: boost flames only bloom where many overlap (`rendering.ts`,
   `effects.ts`).
 - **Check the sound mix** by listening for the player's engine and drift charge cues among horns, tyre noise and nearby AI engines.
@@ -31,8 +29,6 @@ what's next, not what's done.
 - **Pick the look first.** The current lighting (neutral tone mapping, bloom, sky reflections) suits a polished,
   stylized look; toon shading with outlines would be a different direction.
 - **Time of day per track**: a night variant with neon strips and emissive buildings gets the most out of bloom.
-- **Clouds read cream rather than white** in daylight; the cloud material's emissive and the bloom both push them warm
-  (`scenery.ts`, `rendering.ts`).
 
 ## Custom karts
 

@@ -31,7 +31,7 @@ function pines(placement: Placement): Group {
 
   for (let pine = 0; pine < pineCount; pine++) {
     const spot = placement.freeSpot(4);
-    const size = 0.8 + random() * 0.9;
+    const size = 0.9 + random() * 1.25;
     const yaw = random() * Math.PI * 2;
     trunks.setMatrixAt(pine, poseMatrix({ position: [spot.x, 1.2 * size, spot.z], scale: size }));
 

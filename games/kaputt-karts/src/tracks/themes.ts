@@ -4,7 +4,7 @@ export const meadowTheme: TrackTheme = {
   bannerColors: { background: "#ff5a36", text: "#ffffff" },
   crowdColors: ["#ff4757", "#1e90ff", "#2ed573", "#ffa502", "#a55eea", "#ff6bcb", "#ffd21f"],
   flagColors: ["#ff4757", "#ffd21f", "#1e90ff", "#2ed573"],
-  fog: { color: "#8fd3ff", far: 520, near: 160 },
+  fog: { color: "#b4e7fc", far: 790, near: 100 },
   ground: {
     base: "#7cb352",
     specks: ["#8cc45c", "#6da346", "#94cc66", "#5f9a3e"],
@@ -14,12 +14,9 @@ export const meadowTheme: TrackTheme = {
   lightGroundColor: "#5a7d3a",
   name: "Sunny meadow",
   props: "meadow",
-  road: {
-    base: "#4a4a52",
-    specks: ["#55555e", "#3f3f46", "#5e5e66", "#44444b"],
-  },
+  roadColor: "#4a4a52",
   roadLineColor: "#f2f2f2",
-  sky: { horizon: "#8fd3ff", top: "#3f9be8" },
+  sky: { horizon: "#b4e7fc", top: "#1674dc" },
   wallColors: ["#1d1d1d", "#d9342b", "#f2f2f2"],
 };
 
@@ -37,12 +34,9 @@ export const coastTheme: TrackTheme = {
   lightGroundColor: "#cbb88f",
   name: "Riviera coast",
   props: "coast",
-  road: {
-    base: "#55524f",
-    specks: ["#5c5955", "#4f4c49", "#625e59", "#595551"],
-  },
+  roadColor: "#55524f",
   roadLineColor: "#f5f1e8",
-  sky: { horizon: "#d4ebf8", top: "#2a7be2" },
+  sky: { horizon: "#b6e8fe", top: "#0863ca" },
   wallColors: ["#2a2a2a", "#ff6f61", "#18b6c9"],
 };
 
@@ -50,7 +44,7 @@ export const snowTheme: TrackTheme = {
   bannerColors: { background: "#2f6fd6", text: "#ffffff" },
   crowdColors: ["#e63946", "#2f6fd6", "#ffd84d", "#2a9d8f", "#f4a261", "#9b5de5"],
   flagColors: ["#e63946", "#2f6fd6", "#ffd84d", "#f9f9f9"],
-  fog: { color: "#d8e4f0", far: 470, near: 130 },
+  fog: { color: "#cedff8", far: 850, near: 90 },
   ground: {
     base: "#dfe7f0",
     specks: ["#f4f8fc", "#cfdae6", "#e9f0f7", "#c3d1e0"],
@@ -60,11 +54,8 @@ export const snowTheme: TrackTheme = {
   lightGroundColor: "#b9c8da",
   name: "Snowy hill",
   props: "snow",
-  road: {
-    base: "#565e6b",
-    specks: ["#646c79", "#4a515d", "#9fb0c4", "#5c6471"],
-  },
+  roadColor: "#565e6b",
   roadLineColor: "#ffd84d",
-  sky: { horizon: "#d8e4f0", top: "#6f9fd8" },
+  sky: { horizon: "#d8ebff", top: "#3460bd" },
   wallColors: ["#22262e", "#2f6fd6", "#f2f2f2"],
 };

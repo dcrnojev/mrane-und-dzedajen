@@ -26,7 +26,7 @@ export interface TrackTheme {
   lightGroundColor: string;
   name: string;
   props: PropSet;
-  road: SurfaceColors;
+  roadColor: string;
   roadLineColor: string;
   sky: { horizon: string; top: string };
   /** The plain tyre colour, then the two accent colours of the striped stacks. */

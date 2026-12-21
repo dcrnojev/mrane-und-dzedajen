@@ -2,10 +2,9 @@ import {
   BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
-  ClampToEdgeWrapping,
-  Color,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PlaneGeometry,
@@ -13,8 +12,10 @@ import {
   Vector3,
   type CanvasTexture,
 } from "three";
-import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
-import { seededRandom } from "./seededRandom";
+import { canvasTexture } from "./canvasTexture";
+import type { GridSlot } from "./kart";
+import { poseMatrix } from "./poseMatrix";
+import { roadTexture } from "./roadTexture";
 import type { TrackDefinition, TrackTheme } from "./tracks";
 
 export const trackHalfWidth = 9;
@@ -22,6 +23,7 @@ export const trackHalfWidth = 9;
 export const wallDistance = 8;
 
 const sampleCount = 1000;
+const kerbWidth = 1.2;
 /** Length of road one tile of the asphalt texture covers. */
 const roadTileLength = 12;
 
@@ -132,32 +134,15 @@ export interface TrackMeshes {
   root: Group;
 }
 
-export function createTrackMeshes(track: Track): TrackMeshes {
+export function createTrackMeshes(track: Track, grid: readonly GridSlot[]): TrackMeshes {
   const group = new Group();
-  const { theme } = track;
-
-  const asphalt = asphaltTexture(theme);
+  const outerEdge = trackHalfWidth + kerbWidth;
   const road = new Mesh(
-    ribbonGeometry(track, -trackHalfWidth, trackHalfWidth, 0.02),
-    new MeshStandardMaterial({ map: asphalt, roughness: 0.9 }),
+    ribbonGeometry(track, -outerEdge, outerEdge, 0.02),
+    new MeshStandardMaterial({ map: roadTexture(track.theme, trackHalfWidth, kerbWidth), roughness: 0.9 }),
   );
   road.receiveShadow = true;
-  group.add(road);
-
-  const kerbColors = [new Color(theme.kerbColors[0]), new Color(theme.kerbColors[1])] as const;
-
-  for (const side of [-1, 1]) {
-    const inner = side * trackHalfWidth;
-    const outer = side * (trackHalfWidth + 1.2);
-    const kerb = new Mesh(
-      ribbonGeometry(track, Math.min(inner, outer), Math.max(inner, outer), 0.04, kerbColors),
-      new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-    );
-    kerb.receiveShadow = true;
-    group.add(kerb);
-  }
-
-  group.add(startLine(track));
+  group.add(road, startLine(track), gridBoxes(track, grid));
 
   const boostTexture = arrowTexture();
   const boostMaterial = new MeshStandardMaterial({
@@ -202,20 +187,12 @@ export function createTrackMeshes(track: Track): TrackMeshes {
 
 /**
  * A flat strip following the centre line between two lateral offsets. Its UVs run 0 to 1 across the strip and one
- * texture tile per `roadTileLength` along it. With `stripeColors` its vertices alternate between the two colours.
+ * texture tile per `roadTileLength` along it.
  */
-export function ribbonGeometry(
-  track: Track,
-  fromLateral: number,
-  toLateral: number,
-  height: number,
-  stripeColors?: readonly [Color, Color],
-): BufferGeometry {
+export function ribbonGeometry(track: Track, fromLateral: number, toLateral: number, height: number): BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
-  const colors: number[] = [];
   const indices: number[] = [];
-  const stripeLength = 3;
   const tilesPerLap = Math.max(1, Math.round(track.length / roadTileLength));
 
   for (let index = 0; index <= track.sampleCount; index++) {
@@ -230,11 +207,6 @@ export function ribbonGeometry(
       uvs.push(u, along);
     }
 
-    if (stripeColors) {
-      const stripe = stripeColors[Math.floor(index / track.samplesPerUnit / stripeLength) % 2] ?? stripeColors[0];
-      colors.push(stripe.r, stripe.g, stripe.b, stripe.r, stripe.g, stripe.b);
-    }
-
     if (index < track.sampleCount) {
       const a = index * 2;
       indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -245,38 +217,33 @@ export function ribbonGeometry(
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
 
-  if (stripeColors) geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
-
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
-/** One tile of road: the full width across, `roadTileLength` along, with edge lines and two centre dashes. */
-function asphaltTexture(theme: TrackTheme): CanvasTexture {
-  const pixelsPerUnitAcross = 512 / (trackHalfWidth * 2);
-  const pixelsPerUnitAlong = 512 / roadTileLength;
-
-  const texture = canvasTexture(512, 512, (context) => {
-    paintSpeckledSurface(context, theme.road, 9000, 5, seededRandom(3));
-    context.fillStyle = theme.roadLineColor;
-
-    for (const edge of [0.5, trackHalfWidth * 2 - 0.85]) {
-      context.fillRect(edge * pixelsPerUnitAcross, 0, 0.35 * pixelsPerUnitAcross, 512);
+function gridBoxes(track: Track, grid: readonly GridSlot[]): InstancedMesh {
+  const texture = canvasTexture(128, 128, (context) => {
+    context.fillStyle = "#ebe9df";
+    context.fillRect(0, 0, 128, 5);
+    for (const x of [0, 123]) {
+      context.fillRect(x, 5, 5, 72);
+      context.fillRect(x, 110, 5, 18);
     }
-
-    const dashWidth = 0.3 * pixelsPerUnitAcross;
-    const dashLength = 3 * pixelsPerUnitAlong;
-
-    for (const dashStart of [0, 256]) {
-      context.fillRect(256 - dashWidth / 2, dashStart, dashWidth, dashLength);
-    }
+    context.fillStyle = "#ffba32";
+    context.fillRect(45, 7, 38, 5);
   });
-
-  texture.wrapS = ClampToEdgeWrapping;
-  texture.wrapT = RepeatWrapping;
   texture.anisotropy = 8;
-  return texture;
+  const material = new MeshStandardMaterial({ map: texture, alphaTest: 0.45, roughness: 0.9, polygonOffset: true, polygonOffsetUnits: -1 });
+  const boxes = new InstancedMesh(new PlaneGeometry(4.5, 4.5), material, grid.length);
+  boxes.receiveShadow = true;
+  grid.forEach(({ index, lateral }, slot) => {
+    const { point, right, forward } = sampleAt(track, index);
+    const { x, z } = point.clone().addScaledVector(right, lateral);
+    const yaw = Math.atan2(forward.x, forward.z) + Math.PI;
+    boxes.setMatrixAt(slot, poseMatrix({ position: [x, 0.028, z], rotation: [-Math.PI / 2, yaw, 0] }));
+  });
+  return boxes;
 }
 
 function placeFlat(mesh: Mesh, sample: TrackSample, lateral: number, height: number): void {

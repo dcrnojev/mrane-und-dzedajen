@@ -140,7 +140,8 @@ pauseMenu.addButton(musicLabel(), (button) => {
 });
 
 const track = buildTrack(trackDefinition);
-const trackMeshes = createTrackMeshes(track);
+const grid = roster.map((_, slot) => startingSlot(track, slot));
+const trackMeshes = createTrackMeshes(track, grid);
 const hazards = createHazards(track);
 const scenery = await createScenery(track);
 stage.scene.add(trackMeshes.root, scenery.root, hazards.root);
@@ -152,7 +153,7 @@ const items = createItems(stage.scene, track, (event, kart) => {
 
 const drivers = new Map<Kart, AiDriver>();
 const karts = roster.map((setup, slot) => {
-  const { index, lateral } = startingSlot(track, slot);
+  const { index, lateral } = grid[slot]!;
   const kart = createKart(setup, track, index, lateral, buildKartModel(roadster, setup.color, setup.hat));
   drivers.set(kart, createAiDriver(setup.skill));
   stage.scene.add(kart.model.root);

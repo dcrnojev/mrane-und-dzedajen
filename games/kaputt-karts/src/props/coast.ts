@@ -227,7 +227,9 @@ function trees(coast: Coast, placement: Placement, library: ModelLibrary, random
       const x = (random() - 0.5) * 760;
       const z = (random() - 0.5) * 640;
 
-      if (coast.trackDistance(x, z) < minDistance || !placement.isFree(x, z, clearance)) continue;
+      // Concentrate the same planting budget on the hillsides visible from the road.
+      const distance = coast.trackDistance(x, z);
+      if (distance < minDistance || (planted < count * 0.65 && distance > 64) || !placement.isFree(x, z, clearance)) continue;
 
       const model = models[planted % models.length] ?? models[0];
 

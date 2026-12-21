@@ -100,8 +100,8 @@ export function createTerrain(coast: Coast): Mesh {
   const color = new Color();
   const palette = {
     dust: new Color("#d8caa8"),
-    dryGrass: new Color("#a9a35c"),
-    greenGrass: new Color("#8c9a50"),
+    dryGrass: new Color("#9ea84e"),
+    greenGrass: new Color("#598841"),
     highland: new Color("#9c9862"),
     lightRock: new Color("#cdb796"),
     darkRock: new Color("#ae967a"),
@@ -114,7 +114,7 @@ export function createTerrain(coast: Coast): Mesh {
     const y = positions.getY(index);
     const z = positions.getZ(index);
     const slope = normals.getY(index);
-    const variation = perlin.noise(x * 0.05, 7.1, z * 0.05) * 0.5 + 0.5;
+    const variation = Math.max(0, Math.min(1, perlin.noise(x * 0.05, 7.1, z * 0.05) + 0.5));
 
     if (y < waterLevel + 0.8) color.copy(palette.shore);
     else if (slope < 0.74) color.copy(palette.lightRock).lerp(palette.darkRock, variation);
