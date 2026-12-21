@@ -43,21 +43,28 @@ let started = false,
   hoverShip = -1;
 let audio: AudioContext | undefined;
 let enabled = true;
-function ping(freq: number, to: number, length = 0.12, volume = 0.04) {
+function ping(freq: number, to: number, length = 0.12, volume = 0.04, delay = 0, attack = 0.004) {
   if (!enabled || !window.AudioContext) return;
   audio ??= new AudioContext();
   const osc = audio.createOscillator(),
     gain = audio.createGain(),
-    now = audio.currentTime;
+    start = audio.currentTime + delay;
   osc.type = "triangle";
-  osc.frequency.value = freq;
-  osc.frequency.exponentialRampToValueAtTime(to, now + length);
-  gain.gain.value = volume;
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+  osc.frequency.setValueAtTime(freq, start);
+  osc.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
   osc.connect(gain);
   gain.connect(audio.destination);
-  osc.start();
-  osc.stop(now + length);
+  osc.start(start);
+  osc.stop(start + length);
+}
+function dreadnoughtLaunch() {
+  ping(123, 38, 1.65, 0.13, 0, 0.09);
+  ping(146.83, 146.83, 0.82, 0.06, 0.09, 0.04);
+  ping(220, 220, 0.85, 0.05, 0.26, 0.04);
+  ping(293.66, 293.66, 1.05, 0.045, 0.43, 0.06);
 }
 let messageUntil = 0;
 function message(text: string) {
@@ -82,7 +89,7 @@ const ships = fleet.map((hull, i) => {
   btn.className = "ship";
   btn.innerHTML =
     "<kbd>" + (i + 1) + "</kbd><span>" + hull.name + (i === 0 ? " ×3" : "") + '</span><span class="price">' + coin + hull.price + "</span>";
-  const sprite = craft(i, [0, 2, 3][i]!);
+  const sprite = craft(i, [0, 2, 0][i]!);
   sprite.style.setProperty("--width", [57, 74, 91][i] + "%");
   btn.prepend(sprite);
   btn.onclick = () => launch(i);
@@ -158,6 +165,7 @@ function status() {
       enemy = battle.blocked(t);
     const key = enemy ? "enemy" : String(t.level);
     if (btn.dataset.key !== key) {
+      if (btn.dataset.key === "enemy") message("Moon cleared · Select + to build");
       btn.dataset.key = key;
       btn.classList.toggle("owned", t.level > 0);
       btn.classList.toggle("enemy", enemy);
@@ -212,6 +220,10 @@ dialog.oncancel = (e) => {
 el("help").onclick = () => show(true);
 el("sound").onclick = () => {
   enabled = !enabled;
+  if (!enabled) {
+    void audio?.close();
+    audio = undefined;
+  }
   el("sound").classList.toggle("muted", !enabled);
   el("waves").setAttribute("d", enabled ? "M16 8q4 4 0 8m3-11q7 7 0 14" : "M16 9l6 6m-6 0 6-6");
   ping(600, 800);
@@ -252,11 +264,13 @@ function frame(now: number) {
   if (now >= messageUntil) setText("toast", "");
   if (started && !dialog.open) {
     const wave = battle.wave;
+    const before = battle.elapsed;
     accumulator += elapsed * speed;
     while (accumulator >= 1 / 60) {
       battle.tick(1 / 60);
       accumulator -= 1 / 60;
     }
+    if (battle.ships.some((s) => s.deployedAt > before && s.side === 1 && s.hull === fleet[2])) dreadnoughtLaunch();
     if (battle.wave !== wave && wave) message("Wave " + battle.wave + " incoming");
     if (battle.effects.length && now - lastShot > 180) {
       const burst = battle.effects.some((e) => e.burst);

@@ -1,4 +1,4 @@
-import { Battle, along, fleet, laneLength, route, type Point, type Unit } from "./battle";
+import { Battle, along, fleet, laneLength, route, type Point, type Ship, type Unit } from "./battle";
 import { cores, stars, vessels, worlds } from "./art";
 export const blue = "#52f5ff",
   red = "#ff526d";
@@ -55,6 +55,30 @@ export class Board {
     g.fillRect(-w / 2, y, w, 5);
     g.fillStyle = unit.side === 1 ? blue : red;
     g.fillRect(-w / 2, y, (w * unit.hp) / unit.maxHp, 5);
+    g.restore();
+  }
+  private engines(ship: Ship, angle: number, pixel: number, time: number) {
+    const g = this.g;
+    const age = time - ship.deployedAt;
+    const flare = Math.sin(Math.PI * Math.min(1, age / 2.4));
+    const length = Math.round(6 + 13 * flare + 1.5 * Math.sin(age * 5));
+    const color = ship.side === 1 ? blue : red;
+    g.save();
+    g.translate(this.sx * ship.x, this.sy * ship.y);
+    g.rotate(angle);
+    g.scale(pixel, pixel);
+    // Work in sprite pixels so each jet stays aligned with its nozzle through turns.
+    for (const y of [-6, 0, 6]) {
+      const reach = y === 0 ? length : Math.round(length * 0.7);
+      g.fillStyle = color + "50";
+      g.fillRect(-17, y - 3.5, -reach, 7);
+      g.fillStyle = color;
+      g.fillRect(-17, y - 1.5, -Math.round(reach * 0.75), 3);
+      g.fillStyle = "#fff";
+      g.fillRect(-17, y - 0.5, -Math.round(reach * 0.5), 1);
+    }
+    g.fillStyle = Math.sin(age * 4) > 0.5 ? "#fffac1" : "#ffae32";
+    for (const y of [-10.5, 8.5]) g.fillRect(-8, y, 2, 2);
     g.restore();
   }
   private road(time: number) {
@@ -131,9 +155,11 @@ export class Board {
     }
     for (const ship of b.ships) {
       const model = fleet.indexOf(ship.hull);
-      const w = [24, 37, 52][model]!;
+      const w = [24, 37, 60][model]!;
       const angle = Math.atan2(this.sy * Math.sin(ship.angle), this.sx * Math.cos(ship.angle)) + (ship.side === 1 ? 0 : Math.PI);
-      this.sprite(vessels[ship.side === 1 ? 0 : 1]![model]!, ship, w, angle);
+      const image = vessels[ship.side === 1 ? 0 : 1]![model]!;
+      this.sprite(image, ship, w, angle);
+      if (ship.hull === fleet[2]) this.engines(ship, angle, (this.scale * w) / image.width, time);
       if (ship.flash > 0) this.glow(ship, w * 0.53, "#ffffffb0");
       if (ship.hp < ship.maxHp) this.bar(ship, -w * 0.44, 24);
     }
@@ -143,6 +169,13 @@ export class Board {
       g.save();
       g.globalAlpha = Math.min(1, life * 5);
       if (burst) {
+        if (a === b.fort) {
+          g.beginPath();
+          g.arc(a.x * this.sx, a.y * this.sy, (25 + (0.48 - life) * 130) * this.scale, 0, Math.PI * 2);
+          g.strokeStyle = "#ffd889";
+          g.lineWidth = 6 * this.scale;
+          g.stroke();
+        }
         this.glow(a, 45, "#ffa341");
         g.fillStyle = life > 0.25 ? "#fff0a5" : "#ff8b38";
         for (let i = 0; i < 14; i++) {

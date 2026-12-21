@@ -3,16 +3,9 @@
 Orbit Breaker currently has one route, six sites and three ship classes. Keep the top-down board, bold silhouettes
 and bright faction colors of the pixel art as the visual reference. The items below are proposals in priority order.
 
-### First milestone
-
-Make the first dreadnought launch on the existing map feel like an event. Give it a
-distinct hull, a slow engine flare, a deep launch sound and a musical accent. Play through the assault on the hostile
-moon at 1× and 2×. Can players follow that ship through a crowd and tell when the moon changes hands?
-
 ## 1. Graphics and small details
 
-- [ ] **Detail the fleet.** Start with the dreadnought in `src/art.ts`. Add glowing engine banks, running lights and
-      armor seams. Give upgraded stations a second ring or a larger silhouette visible at phone size.
+- [ ] **Distinguish upgraded stations.** Give them a second ring or a larger silhouette visible at phone size.
 - [ ] **Bring the system to life.** Animate clouds over the ocean planet, cast the ringed planet's shadow across its
       rings and let asteroid fragments tumble. Keep the route and build markers clear in `src/board.ts`.
 - [ ] **Try one 3D ship.** Export a Blender dreadnought from `assets-src/` to `assets/` as a GLB. Compare a top-down
@@ -21,10 +14,9 @@ moon at 1× and 2×. Can players follow that ship through a crowd and tell when 
 
 ## 2. Visual effects
 
-- [ ] **Give ships different wakes.** Try short flickering trails for fighters and a broad, slow flare for the
-      dreadnought. Match the launch button art to the ship players see leaving the core.
+- [ ] **Give fighters short flickering trails** to distinguish them from the dreadnought's slow flare in `src/board.ts`.
 - [ ] **Show what a hit did.** Extend the effects drawn in `src/board.ts` with shield ripples, hull sparks and
-      drifting debris. Give the hostile station a distinct collapse that reveals the moon's build button.
+      drifting debris.
 - [ ] **Show construction in stages.** Unfold panels and light up the station when claimed. Check that the animation
       never hides prices or delays a follow-up order.
 
@@ -34,7 +26,7 @@ moon at 1× and 2×. Can players follow that ship through a crowd and tell when 
       for launches, station upgrades, impacts and core warnings. Limit overlapping hits so a fighter swarm stays
       comfortable to listen to at 2×.
 - [ ] **Score the first battle.** Start with a quiet planning loop and add percussion when fleets meet. Give the
-      dreadnought a short motif and write separate victory and defeat endings.
+      dreadnought's launch motif a place in the score and write separate victory and defeat endings.
 - [ ] **Mix and test.** Give music and effects separate volume controls. Check pause, restart and tab switching for
       overlapping loops. Keep music at its original tempo when battle speed changes.
 

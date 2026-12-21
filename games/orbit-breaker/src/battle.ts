@@ -170,13 +170,15 @@ export class Unit {
   }
 }
 export class Ship extends Unit {
+  deployedAt: number;
   path: number;
   offset: number;
   hull: Hull;
-  constructor(side: Side, hull: Hull, path: number, offset: number, scale: number) {
+  constructor(side: Side, hull: Hull, path: number, offset: number, scale: number, deployedAt: number) {
     const { x, y, angle } = along(path, offset);
     super(x, y, side, Math.round(hull.hp * scale));
     this.hull = hull;
+    this.deployedAt = deployedAt;
     this.angle = angle;
     this.path = path;
     this.offset = offset;
@@ -254,7 +256,7 @@ export class Battle {
         const lane = hull.count === 1 ? this.lanes[side]++ % 3 : i;
         const offset = lane === 0 ? 0 : lane === 1 ? 22 : -22;
         const path = (side === 1 ? 0 : laneLength) + side * (i === 0 ? 37 : 16);
-        this.ships.push(new Ship(side, hull, path, offset, scale));
+        this.ships.push(new Ship(side, hull, path, offset, scale, this.elapsed));
       }
       return false;
     });
