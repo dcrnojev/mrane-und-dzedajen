@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { isAirborne, kartRadius, type Kart } from "./kart";
-import { lateralOffset, trackHalfWidth, wallDistance, type Track } from "./track";
+import { lateralOffset, trackHalfWidth, wallLimit as kartWallLimit, type Track } from "./track";
 
 /** What a kart is doing this frame, worked out by comparing it with the frame before. */
 export interface KartState {
@@ -69,7 +69,7 @@ export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch
   }));
   const bumpCooldowns = new Float32Array(karts.length * karts.length);
   const contact = new Vector3();
-  const wallLimit = trackHalfWidth + wallDistance;
+  const wallLimit = kartWallLimit(track, kartRadius);
 
   const watchKart = (index: number, deltaSeconds: number) => {
     const kart = karts[index];

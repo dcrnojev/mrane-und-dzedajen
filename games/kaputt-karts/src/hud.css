@@ -115,6 +115,17 @@
   visibility: hidden;
 }
 
+.kk-coast .kk-prompt {
+  top: 19%;
+  padding: 0.5rem 1rem;
+  font-size: clamp(1rem, 3.5vh, 1.65rem);
+}
+
+.kk-coast .kk-countdown {
+  top: 23%;
+  font-size: clamp(3rem, 15vh, 8rem);
+}
+
 .kk-muted {
   position: absolute;
   top: 3.5rem;

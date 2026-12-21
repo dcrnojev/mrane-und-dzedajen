@@ -15,12 +15,19 @@ import {
 import { canvasTexture } from "./canvasTexture";
 import type { GridSlot } from "./kart";
 import { poseMatrix } from "./poseMatrix";
+import { rivieraRoad } from "./props/rivieraRoad";
 import { roadTexture } from "./roadTexture";
 import type { TrackDefinition, TrackTheme } from "./tracks";
 
 export const trackHalfWidth = 9;
 /** How far past the road edge the tyre walls stand. */
 export const wallDistance = 8;
+export const coastWall = 11.5;
+
+/** Leave room for the kart between its centre and the stonework. */
+export function wallLimit(track: Track, radius: number): number {
+  return track.theme.props === "coast" ? coastWall - radius : trackHalfWidth + wallDistance;
+}
 
 const sampleCount = 1000;
 const kerbWidth = 1.2;
@@ -136,13 +143,17 @@ export interface TrackMeshes {
 
 export function createTrackMeshes(track: Track, grid: readonly GridSlot[]): TrackMeshes {
   const group = new Group();
-  const outerEdge = trackHalfWidth + kerbWidth;
-  const road = new Mesh(
-    ribbonGeometry(track, -outerEdge, outerEdge, 0.02),
-    new MeshStandardMaterial({ map: roadTexture(track.theme, trackHalfWidth, kerbWidth), roughness: 0.9 }),
-  );
-  road.receiveShadow = true;
-  group.add(road, startLine(track), gridBoxes(track, grid));
+  if (track.theme.props === "coast") group.add(rivieraRoad(track));
+  else {
+    const outerEdge = trackHalfWidth + kerbWidth;
+    const road = new Mesh(
+      ribbonGeometry(track, -outerEdge, outerEdge, 0.02),
+      new MeshStandardMaterial({ map: roadTexture(track.theme, trackHalfWidth, kerbWidth), roughness: 0.9 }),
+    );
+    road.receiveShadow = true;
+    group.add(road);
+  }
+  group.add(startLine(track), gridBoxes(track, grid));
 
   const boostTexture = arrowTexture();
   const boostMaterial = new MeshStandardMaterial({

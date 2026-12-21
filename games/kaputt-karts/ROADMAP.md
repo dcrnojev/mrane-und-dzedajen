@@ -48,11 +48,9 @@ what's next, not what's done.
   that `updateKart` follows, like `groundHeightAt` does for ramps.
 - **Grand Prix**: the three tracks in a row with points, and best times per track in `localStorage`.
 - **Hazard sounds and effects**: beach balls and penguins hit silently (`hazards/` has no event callback yet).
-- **Sunburn Bay neon sunset**: the Blender props already carry `window`, `lamp` and `trim` materials with their glow
-  colour set and its strength at 0 (`assets-src/sunburn_bay_props.py`). The night variant turns those up, swaps the sky
-  for a sunset gradient, darkens the sea in `props/coastTerrain.ts` and adds a turning lighthouse beam.
-- **More Sunburn Bay architecture**: arched viaducts and a small harbour below the cliffs, plus animated surf where
-  the water meets the rocks.
+- **Sunburn Bay neon sunset** could light the village windows, add a turning lighthouse beam, swap the sky
+  for a sunset gradient and darken the sea in `props/rivieraSea.ts`.
+- **Sunburn Bay harbour** below the cliffside village.
 
 ## Sound effects
 
@@ -72,7 +70,7 @@ what's next, not what's done.
 
 ## Known shortcuts in the current build
 
-- The walls are an invisible line at the tyre stacks; single tyres don't collide.
+- The walls follow the tyre stacks or the stonework on Sunburn Bay. Single tyres don't collide.
 - Shadows only cover about 45 units around the player.
 - Nothing has been measured on a weak laptop or phone yet.
 - `trackSelect.ts` repeats the small `element()` helper from `hud.ts`, and `items.ts` builds its canvas texture by

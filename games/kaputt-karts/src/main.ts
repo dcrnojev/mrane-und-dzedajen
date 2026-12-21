@@ -13,6 +13,7 @@ import {
   createKart,
   forwardSpeed,
   isAirborne,
+  keepInsideWalls,
   raceProgress,
   resolveKartCollisions,
   startingSlot,
@@ -33,7 +34,7 @@ import { createSky } from "./sky";
 import { createSounds } from "./sounds";
 import { createSpeedLines } from "./speedLines";
 import { createTouchControls } from "./touch";
-import { buildTrack, createTrackMeshes } from "./track";
+import { buildTrack, coastWall, createTrackMeshes, findNearestIndex, lateralOffset } from "./track";
 import { chooseTrack } from "./trackSelect";
 
 const lapCount = 3;
@@ -91,9 +92,10 @@ addMenuLink();
 const hasTouch = matchMedia("(any-pointer: coarse)").matches;
 if (!hasTouch) addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
 
-const sunOffset = new Vector3(40, 70, 25);
 const [trackDefinition, roadster] = await Promise.all([chooseTrack(), loadRoadster()]);
 const { theme } = trackDefinition;
+const riviera = theme.props === "coast";
+const sunOffset = riviera ? new Vector3(-45, 65, -46) : new Vector3(40, 70, 25);
 createSky(
   stage.scene,
   stage.renderer,
@@ -102,12 +104,17 @@ createSky(
     horizon: theme.sky.horizon,
     ground: theme.lightGroundColor,
     sunGlow: "#fff2cc",
+    coastalClouds: riviera,
   },
   theme.fog,
   sunOffset,
 );
 
-const sun = new DirectionalLight("#fff4e0", 2.8);
+const sun = riviera ? new DirectionalLight("#ffe0b3", 3.35) : new DirectionalLight("#fff4e0", 2.8);
+if (riviera) {
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.00015;
+}
 Object.assign(sun.shadow.camera, {
   left: -45,
   right: 45,
@@ -117,7 +124,7 @@ Object.assign(sun.shadow.camera, {
   far: 200,
 });
 stage.scene.add(sun, sun.target);
-const rendering = createRendering(stage, sun);
+const rendering = createRendering(stage, sun, riviera ? 0.23 : undefined);
 
 const graphicsLabel = () => `Graphics: ${rendering.getQuality()}`;
 pauseMenu.addButton(graphicsLabel(), (button) => {
@@ -196,7 +203,7 @@ if (touch) {
   });
 }
 
-const cameraDistance = 6.6;
+const cameraDistance = riviera ? 7.7 : 6.6;
 const cameraAnchor = chasePosition();
 stage.camera.position.copy(cameraAnchor);
 
@@ -247,7 +254,11 @@ stage.start((deltaSeconds) => {
   trackMeshes.animate(deltaSeconds);
   scenery.animate(deltaSeconds);
 
-  for (const kart of karts) syncKartModel(kart, deltaSeconds, elapsedSeconds);
+  for (const kart of karts) {
+    // A hit from a beach ball or a rival can push a kart through the narrow parapet after its own move.
+    if (riviera) keepInsideWalls(kart, track);
+    syncKartModel(kart, deltaSeconds, elapsedSeconds);
+  }
 
   followWithCamera(deltaSeconds);
   kartWatch.update(deltaSeconds);
@@ -317,9 +328,28 @@ function compareStandings(a: Kart, b: Kart): number {
 function chasePosition(): Vector3 {
   return new Vector3(
     player.position.x - Math.sin(cameraHeading) * cameraDistance,
-    player.position.y + 3.04,
+    player.position.y + (riviera ? 3.32 : 3.04),
     player.position.z - Math.cos(cameraHeading) * cameraDistance,
   );
+}
+
+/** Slide along the stonework when a drift would swing the camera through it. */
+function clearCoastWalls(chase: Vector3): void {
+  const limit = coastWall - 1;
+  const index = findNearestIndex(track, chase, player.trackIndex);
+  const lateral = lateralOffset(track, chase, index);
+  if (Math.abs(lateral) <= limit) return;
+  const { right, forward } = track.samples[index]!;
+  chase.addScaledVector(right, Math.sign(lateral) * limit - lateral);
+
+  // Recover the trailing distance along the road, even with the kart pointing across it.
+  const across = lateralOffset(track, player.position, index) - Math.sign(lateral) * limit;
+  const behind = (player.position.x - chase.x) * forward.x + (player.position.z - chase.z) * forward.z;
+  const reach = Math.sqrt(Math.max(0, cameraDistance ** 2 - across ** 2));
+  chase.addScaledVector(forward, behind - reach * MathUtils.clamp(behind / 2, -1, 1));
+  const adjusted = findNearestIndex(track, chase, index);
+  const offset = lateralOffset(track, chase, adjusted);
+  chase.addScaledVector(track.samples[adjusted]!.right, MathUtils.clamp(offset, -limit, limit) - offset);
 }
 
 function followWithCamera(deltaSeconds: number): void {
@@ -330,25 +360,28 @@ function followWithCamera(deltaSeconds: number): void {
   }
 
   const chase = chasePosition();
+  if (riviera) clearCoastWalls(chase);
   // Smooth the height over ramps without letting speed push the kart into the distance.
   cameraAnchor.x = chase.x;
   cameraAnchor.z = chase.z;
   cameraAnchor.y += (chase.y - cameraAnchor.y) * (1 - Math.exp(-8 * deltaSeconds));
+  const forwardX = (player.position.x - chase.x) / cameraDistance;
+  const forwardZ = (player.position.z - chase.z) / cameraDistance;
+  // When pinned sideways against a wall, trade lost trailing distance for a view from above.
+  const reach = riviera ? Math.min(1, forwardX ** 2 + forwardZ ** 2) : 1;
   const shake = player.impactStrength * 0.6;
   stage.camera.position.set(
     cameraAnchor.x + Math.sin(elapsedSeconds * 53) * shake,
-    cameraAnchor.y + Math.sin(elapsedSeconds * 61 + 1.3) * shake,
+    cameraAnchor.y + (1 - reach) * 5 + Math.sin(elapsedSeconds * 61 + 1.3) * shake,
     cameraAnchor.z + Math.sin(elapsedSeconds * 47 + 2.6) * shake,
   );
   stage.camera.lookAt(
-    player.position.x + Math.sin(cameraHeading) * 6,
-    player.position.y + 1.59,
-    player.position.z + Math.cos(cameraHeading) * 6,
+    player.position.x + forwardX * 6 * reach,
+    player.position.y + (riviera ? 2.16 : 1.59),
+    player.position.z + forwardZ * 6 * reach,
   );
 
   // A trailing kart can otherwise fill the chase camera and completely obscure the player.
-  const forwardX = Math.sin(cameraHeading);
-  const forwardZ = Math.cos(cameraHeading);
   for (const kart of karts) {
     if (kart === player) continue;
     const dx = player.position.x - kart.position.x;

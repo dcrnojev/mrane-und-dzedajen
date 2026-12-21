@@ -24,19 +24,19 @@ export const coastTheme: TrackTheme = {
   bannerColors: { background: "#1d5fa8", text: "#fff8e1" },
   crowdColors: ["#ff6f61", "#ffd166", "#06d6a0", "#118ab2", "#ef476f", "#ffffff"],
   flagColors: ["#ff6f61", "#ffd166", "#18b6c9", "#06d6a0"],
-  fog: { color: "#d4ebf8", far: 900, near: 260 },
+  fog: { color: "#99d6ff", far: 610, near: 78 },
   ground: {
     base: "#b9b06a",
     specks: ["#c9bd78", "#a9a35c", "#d8caa8", "#9c9862"],
   },
   hazard: "beach-balls",
   kerbColors: ["#d63a2f", "#f5f1e8"],
-  lightGroundColor: "#cbb88f",
+  lightGroundColor: "#b59e89",
   name: "Riviera coast",
   props: "coast",
   roadColor: "#55524f",
   roadLineColor: "#f5f1e8",
-  sky: { horizon: "#b6e8fe", top: "#0863ca" },
+  sky: { horizon: "#99d6ff", top: "#0059dc" },
   wallColors: ["#2a2a2a", "#ff6f61", "#18b6c9"],
 };
 

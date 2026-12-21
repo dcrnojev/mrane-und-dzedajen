@@ -34,7 +34,7 @@ const brightestChannelHighPassShader = /* glsl */ `
 `;
 
 /** Tone mapping, bloom and the quality level that decides how much of it runs. */
-export function createRendering(stage: Stage, sun: DirectionalLight): Rendering {
+export function createRendering(stage: Stage, sun: DirectionalLight, strength = bloomStrength): Rendering {
   const { camera, renderer, scene } = stage;
   // Keeps hues and saturation where ACES and AgX turn the sky grey-blue and paint pastel.
   renderer.toneMapping = NeutralToneMapping;
@@ -49,7 +49,7 @@ export function createRendering(stage: Stage, sun: DirectionalLight): Rendering 
       samples: antialiasSamples,
     }),
   );
-  const bloom = new UnrealBloomPass(size, bloomStrength, bloomRadius, bloomThreshold);
+  const bloom = new UnrealBloomPass(size, strength, bloomRadius, bloomThreshold);
   bloom.materialHighPassFilter.fragmentShader = brightestChannelHighPassShader;
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);

@@ -48,9 +48,8 @@ export async function createScenery(track: Track): Promise<Scenery> {
     group.add(createTrackside(track, placement));
     group.add(theme.props === "meadow" ? meadowProps(placement) : snowProps(placement));
     group.add(vergeBanks(track, placement));
+    group.add(horizon(theme.props));
   }
-
-  group.add(horizon(theme.props));
 
   return { animate, root: group };
 }

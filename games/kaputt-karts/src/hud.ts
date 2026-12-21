@@ -33,6 +33,7 @@ export function createHud(track: Track, kartCount: number): Hud {
   const item = element("div", "kk-item", root);
   const countdown = element("div", "kk-countdown", root);
   const prompt = element("div", "kk-prompt", root);
+  if (track.theme.props === "coast") root.classList.add("kk-coast");
   const muted = element("div", "kk-muted", root);
   muted.textContent = "🔇 Muted (M)";
 

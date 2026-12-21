@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import type { ItemKind } from "./items";
 import { wheelSpin, type HatStyle, type KartModel } from "./kartModel";
-import { findNearestIndex, lateralOffset, passedIndex, trackHalfWidth, wallDistance, wrapIndex, type Track } from "./track";
+import { findNearestIndex, lateralOffset, passedIndex, trackHalfWidth, wallLimit, wrapIndex, type Track } from "./track";
 
 export interface KartControls {
   /** -1 (brake, then reverse) to 1 (full gas). */
@@ -473,9 +473,9 @@ function jolt(kart: Kart, strength: number): void {
   kart.impactStrength = Math.max(kart.impactStrength, Math.min(1, strength));
 }
 
-function keepInsideWalls(kart: Kart, track: Track): void {
+export function keepInsideWalls(kart: Kart, track: Track): void {
   const lateral = lateralOffset(track, kart.position, kart.trackIndex);
-  const limit = trackHalfWidth + wallDistance;
+  const limit = wallLimit(track, kartRadius);
 
   if (Math.abs(lateral) <= limit) return;
 

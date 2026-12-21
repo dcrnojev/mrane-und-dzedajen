@@ -1,357 +1,161 @@
 import {
-  BufferAttribute,
-  CanvasTexture,
   Color,
+  DodecahedronGeometry,
+  Float32BufferAttribute,
+  Group,
+  InstancedMesh,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
-  NoColorSpace,
   PlaneGeometry,
   RepeatWrapping,
-  Vector2,
+  Vector3,
 } from "three";
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { canvasTexture, paintSpeckledSurface } from "../canvasTexture";
+import { poseMatrix } from "../poseMatrix";
 import { seededRandom } from "../seededRandom";
-import { trackHalfWidth, wallDistance, type Track } from "../track";
-import type { Footprint } from "./placement";
+import { sampleAt, type Track } from "../track";
+import { nearVilla, villas } from "./rivieraLayout";
 
-export const waterLevel = -6;
-
-/** Everything within this distance of the centre line stays flat at road height: road, verge and barriers. */
-export const flatRadius = trackHalfWidth + wallDistance + 2.5;
-
-const terrainSize = 1400;
-const terrainCells = 280;
-const waterSize = 1400;
-const waterCells = 350;
-const fieldSize = 1400;
-const nearCell = 3;
-const farCell = 20;
-const nearRadius = 90;
-/** How far past the track's northern edge the coastline runs: road, verge, barrier and a rocky ledge. */
-const coastOffset = trackHalfWidth + wallDistance + 6;
-
-export interface Coast {
+export interface Island {
+  root: Group;
   heightAt(x: number, z: number): number;
-  /** Positive out at sea, negative inland: roughly how far north of the coastline a point is. */
-  seaDistance(x: number, z: number): number;
-  trackDistance(x: number, z: number): number;
+  inland(x: number, z: number): number;
 }
 
-/** The Riviera landform: flat along the road, hills and distant ridges inland, cliffs down to the sea in the north. */
-export function createCoast(track: Track, flatZones: () => readonly Footprint[]): Coast {
-  const perlin = new ImprovedNoise();
-  const trackDistance = distanceField(track);
-  const coastline = coastlineZ(track, perlin);
+const cell = 1.5;
+const columns = 320;
+const rows = 190;
+const west = -252;
+const north = -36;
+const smooth = MathUtils.smoothstep;
 
-  const seaDistance = (x: number, z: number) => z - coastline(x);
-
-  const hills = (x: number, z: number) => {
-    let total = 0;
-    let amplitude = 1;
-    let frequency = 0.007;
-
-    for (let octave = 0; octave < 4; octave++) {
-      total += amplitude * perlin.noise(x * frequency, 0.5, z * frequency);
-      amplitude *= 0.5;
-      frequency *= 2.1;
-    }
-
-    return Math.max(0, total * 0.9 + 0.45);
-  };
-
-  const heightAt = (x: number, z: number) => {
-    const fromTrack = trackDistance(x, z);
-    const fromCoast = seaDistance(x, z);
-    const rise = smoothstep(flatRadius, flatRadius + 38, fromTrack);
-    const ridges = Math.max(0, fromTrack - 140) * 0.2;
-    const inland = smoothstep(-2, -60, fromCoast);
-    const land = (6 + 26 * hills(x, z) + ridges) * rise * inland;
-    const cliffDrop = smoothstep(-1, 9, fromCoast);
-    const rocks = Math.abs(perlin.noise(x * 0.09, 3.3, z * 0.09)) * 4 * smoothstep(0, 6, fromCoast);
-    const sea = -(15 + rocks) * cliffDrop;
-    let height = (land + sea) * smoothstep(flatRadius - 1, flatRadius + 1.5, fromTrack);
-
-    for (const zone of flatZones()) {
-      if (zone.radius < 5) continue;
-
-      height *= smoothstep(zone.radius, zone.radius + 10, Math.hypot(zone.x - x, zone.z - z));
-    }
-
-    return height;
-  };
-
-  return { heightAt, seaDistance, trackDistance };
-}
-
-export function createTerrain(coast: Coast): Mesh {
-  const geometry = new PlaneGeometry(terrainSize, terrainSize, terrainCells, terrainCells);
+/** Track normals point inland. A signed distance field lets each section of cliff follow its own bend. */
+export function createIsland(track: Track): Island {
+  const root = new Group();
+  const geometry = new PlaneGeometry(columns * cell, rows * cell, columns, rows);
   geometry.rotateX(-Math.PI / 2);
-  const positions = geometry.getAttribute("position");
+  geometry.translate(west + (columns * cell) / 2, 0, north + (rows * cell) / 2);
+  const position = geometry.getAttribute("position");
+  const distance = new Float32Array(position.count);
+  const noise = new ImprovedNoise();
 
-  for (let index = 0; index < positions.count; index++) {
-    positions.setY(index, coast.heightAt(positions.getX(index), positions.getZ(index)));
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    let shortest = Infinity;
+    let side = 0;
+    for (const { point, right } of track.samples) {
+      const dx = x - point.x;
+      const dz = z - point.z;
+      const squared = dx * dx + dz * dz;
+      if (squared >= shortest) continue;
+      shortest = squared;
+      side = Math.sign(dx * right.x + dz * right.z);
+    }
+    const d = Math.sqrt(shortest) * side;
+    distance[i] = d;
+    const folds = noise.noise(x / 14, 3.2, z / 14);
+    const ridge = noise.noise(x / 58, 1.3, z / 58);
+    const rise = 4.2 + (9 + folds * 6 + ridge * 11) * smooth(d, 16, 29);
+    const highland = (19 + ridge * 23 + folds * 3) * smooth(d, 32, 63);
+    const beacon = smooth(Math.hypot(x - 14, z - 44), 12, 21);
+    let land = MathUtils.lerp(15, rise + highland, beacon);
+    if (d > 14 && d < 49) {
+      for (const [vx, vz, y] of villas) {
+        const squared = (vx - x) ** 2 + (vz - z) ** 2;
+        if (squared < 121) land = MathUtils.lerp(y, land, smooth(squared, 39, 121));
+      }
+    }
+    // Keep the fill below the road, including the triangles spanning the edge of the wall.
+    const shore = -0.16 - (11 + folds * 4) * smooth(-d, 12.5, 19);
+    position.setY(i, MathUtils.lerp(shore, land, smooth(d, 13.7, 16.4)));
   }
 
   geometry.computeVertexNormals();
   const normals = geometry.getAttribute("normal");
-  const colors = new Float32Array(positions.count * 3);
-  const perlin = new ImprovedNoise();
-  const color = new Color();
-  const palette = {
-    dust: new Color("#d8caa8"),
-    dryGrass: new Color("#9ea84e"),
-    greenGrass: new Color("#598841"),
-    highland: new Color("#9c9862"),
-    lightRock: new Color("#cdb796"),
-    darkRock: new Color("#ae967a"),
-    shore: new Color("#cfb98e"),
-    straw: new Color("#c4b36d"),
-  };
-
-  for (let index = 0; index < positions.count; index++) {
-    const x = positions.getX(index);
-    const y = positions.getY(index);
-    const z = positions.getZ(index);
-    const slope = normals.getY(index);
-    const variation = Math.max(0, Math.min(1, perlin.noise(x * 0.05, 7.1, z * 0.05) + 0.5));
-
-    if (y < waterLevel + 0.8) color.copy(palette.shore);
-    else if (slope < 0.74) color.copy(palette.lightRock).lerp(palette.darkRock, variation);
-    else if (coast.trackDistance(x, z) < flatRadius + 3) color.copy(palette.dust);
-    else {
-      color.copy(palette.dryGrass).lerp(variation < 0.5 ? palette.greenGrass : palette.straw, Math.abs(variation - 0.5) * 2);
-      color.lerp(palette.highland, smoothstep(18, 45, y));
-    }
-
-    colors.set([color.r, color.g, color.b], index * 3);
+  const grass = new Color("#839234");
+  const olive = new Color("#495d1b");
+  const sand = new Color("#dfaf85");
+  const stone = new Color("#a57564");
+  const tint = new Color();
+  const vegetation = new Color();
+  const colors: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const variation = noise.noise(position.getX(i) / 8, 0.73, position.getZ(i) / 8) * 0.8 + 0.5;
+    const flat = smooth(normals.getY(i), 0.69, 0.94);
+    tint.copy(stone).lerp(sand, variation).lerp(vegetation.copy(olive).lerp(grass, variation), flat);
+    colors.push(tint.r, tint.g, tint.b);
   }
-
-  geometry.setAttribute("color", new BufferAttribute(colors, 3));
-
-  const detail = canvasTexture(256, 256, (context) =>
-    paintSpeckledSurface(context, { base: "#e6e6e6", specks: ["#f6f6f6", "#cfcfcf", "#ffffff", "#c4c4c4"] }, 2600, 6, seededRandom(19)),
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  const map = canvasTexture(256, 256, (ctx) =>
+    paintSpeckledSurface(ctx, { base: "#f6eee7", specks: ["#fffdf9", "#c8bcb4", "#ddd5ce"] }, 2600, 7, seededRandom(12)),
   );
-  detail.wrapS = RepeatWrapping;
-  detail.wrapT = RepeatWrapping;
-  detail.repeat.setScalar(terrainSize / 7);
-  detail.anisotropy = 8;
-
-  const terrain = new Mesh(geometry, new MeshStandardMaterial({ map: detail, vertexColors: true, roughness: 1 }));
-  terrain.receiveShadow = true;
-  return terrain;
-}
-
-export interface Water {
-  /** Drifts the ripples; call once per frame. */
-  animate(deltaSeconds: number): void;
-  mesh: Mesh;
-}
-
-/** The sea, coloured by depth: surf at the waterline, turquoise shallows, deep blue offshore. */
-export function createWater(coast: Coast): Water {
-  const geometry = new PlaneGeometry(waterSize, waterSize, waterCells, waterCells);
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, waterLevel, 0);
-  const positions = geometry.getAttribute("position");
-  const colors = new Float32Array(positions.count * 3);
-  const surf = new Color("#eaf6f4");
-  const shallow = new Color("#3cc9c4");
-  const middle = new Color("#1d97c9");
-  const deep = new Color("#12549a");
-  const color = new Color();
-
-  for (let index = 0; index < positions.count; index++) {
-    const depth = waterLevel - coast.heightAt(positions.getX(index), positions.getZ(index));
-
-    if (depth < 0.9) color.copy(surf);
-    else if (depth < 3) color.copy(surf).lerp(shallow, smoothstep(0.9, 3, depth));
-    else if (depth < 8) color.copy(shallow).lerp(middle, smoothstep(3, 8, depth));
-    else color.copy(middle).lerp(deep, smoothstep(8, 20, depth));
-
-    colors.set([color.r, color.g, color.b], index * 3);
-  }
-
-  geometry.setAttribute("color", new BufferAttribute(colors, 3));
-
-  const ripples = rippleNormalMap();
-  ripples.repeat.setScalar(waterSize / 24);
-  const material = new MeshStandardMaterial({
-    normalMap: ripples,
-    normalScale: new Vector2(0.45, 0.45),
-    roughness: 0.12,
-    vertexColors: true,
-  });
-
-  const mesh = new Mesh(geometry, material);
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set((columns * cell) / 7, (rows * cell) / 7);
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ map, vertexColors: true, roughness: 1 }));
   mesh.receiveShadow = true;
+  root.add(mesh, outcrops(track));
 
-  const openSea = new Mesh(
-    new PlaneGeometry(8000, 8000).rotateX(-Math.PI / 2).translate(0, waterLevel - 0.05, 0),
-    new MeshStandardMaterial({
-      color: deep,
-      roughness: 0.15,
-      normalMap: ripples,
-    }),
-  );
-  mesh.add(openSea);
-
-  return {
-    animate(deltaSeconds) {
-      ripples.offset.x += deltaSeconds * 0.012;
-      ripples.offset.y += deltaSeconds * 0.007;
-    },
-    mesh,
-  };
+  // Interpolate on the same diagonal as PlaneGeometry, so plants follow the rendered surface.
+  function sample(x: number, z: number, field: (i: number) => number) {
+    const u = MathUtils.clamp((x - west) / cell, 0, columns - 0.001);
+    const v = MathUtils.clamp((z - north) / cell, 0, rows - 0.001);
+    const i = Math.floor(v) * (columns + 1) + Math.floor(u);
+    const a = u - Math.floor(u);
+    const b = v - Math.floor(v);
+    const right = field(i + 1);
+    const down = field(i + columns + 1);
+    return a + b <= 1
+      ? (1 - a - b) * field(i) + a * right + b * down
+      : (a + b - 1) * field(i + columns + 2) + (1 - a) * down + (1 - b) * right;
+  }
+  const altitude = (i: number) => position.getY(i);
+  const offset = (i: number) => distance[i]!;
+  return { root, heightAt: (x, z) => sample(x, z, altitude), inland: (x, z) => sample(x, z, offset) };
 }
 
-/** Distance from (x, z) to the track's centre line, from a fine grid near the track and a coarse one further out. */
-function distanceField(track: Track): (x: number, z: number) => number {
-  const near = gridOfDistances(track, nearCell, nearRadius);
-  const far = gridOfDistances(track, farCell, Infinity);
-
-  return (x, z) => {
-    const nearDistance = near(x, z);
-    return nearDistance < nearRadius - nearCell * 2 ? nearDistance : far(x, z);
-  };
-}
-
-function gridOfDistances(track: Track, cell: number, radius: number): (x: number, z: number) => number {
-  const cells = Math.ceil(fieldSize / cell) + 1;
-  const half = fieldSize / 2;
-  const distances = new Float32Array(cells * cells).fill(radius === Infinity ? Infinity : radius);
-  const reach = Math.ceil(radius / cell);
-
-  for (let index = 0; index < track.sampleCount; index += 2) {
-    const point = track.samples[index]?.point;
-
-    if (!point) continue;
-
-    const column = Math.round((point.x + half) / cell);
-    const row = Math.round((point.z + half) / cell);
-    const fromColumn = radius === Infinity ? 0 : Math.max(0, column - reach);
-    const toColumn = radius === Infinity ? cells - 1 : Math.min(cells - 1, column + reach);
-    const fromRow = radius === Infinity ? 0 : Math.max(0, row - reach);
-    const toRow = radius === Infinity ? cells - 1 : Math.min(cells - 1, row + reach);
-
-    for (let r = fromRow; r <= toRow; r++) {
-      for (let c = fromColumn; c <= toColumn; c++) {
-        const distance = Math.hypot(c * cell - half - point.x, r * cell - half - point.z);
-        const slot = r * cells + c;
-
-        if (distance < (distances[slot] ?? Infinity)) distances[slot] = distance;
-      }
+/** Tilted, broken limestone strata above the retaining wall and at the waterline. */
+function outcrops(track: Track): InstancedMesh {
+  const random = seededRandom(514);
+  const geometry = new DodecahedronGeometry(1);
+  const vertices = geometry.getAttribute("position");
+  const p = new Vector3();
+  for (let i = 0; i < vertices.count; i++) {
+    p.fromBufferAttribute(vertices, i);
+    p.x *= 1 + 0.18 * Math.sin(8 * p.z + p.y);
+    p.z += p.y * 0.22;
+    vertices.setXYZ(i, p.x, p.y, p.z);
+  }
+  geometry.computeVertexNormals();
+  const count = Math.ceil(track.length / 2.5);
+  const rocks = new InstancedMesh(geometry, new MeshStandardMaterial({ flatShading: true, roughness: 1 }), count * 2);
+  const stone = new Color("#bb8a70");
+  const highlight = new Color("#ffddb0");
+  let instance = 0;
+  for (let i = 0; i < count; i++) {
+    const { point, right, forward } = sampleAt(track, (track.sampleCount * i) / count);
+    const yaw = Math.atan2(forward.x, forward.z);
+    for (const sea of [false, true]) {
+      if (!sea && Math.sin(i * 0.17) + Math.cos(i * 0.073) < -0.2) continue;
+      const offset = sea ? -15 - random() * 2 : 19 + random() * 3;
+      const { x, z } = p.copy(point).addScaledVector(right, offset);
+      if (Math.hypot(x - 14, z - 44) < 14 || (!sea && nearVilla(x, z, 10))) continue;
+      const height = sea ? 2 + random() * 3.9 : 6 + random() * 5;
+      const y = sea ? -6.6 : 4;
+      rocks.setMatrixAt(
+        instance,
+        poseMatrix({
+          position: [x, y, z],
+          rotation: [random() * 0.22, yaw + random() * 0.25, 0.12 + random() * 0.24],
+          scale: [3.2, height, 2.1 + random() * 2.2],
+        }),
+      );
+      rocks.setColorAt(instance++, stone.clone().lerp(highlight, random() * 0.82));
     }
   }
-
-  return (x, z) => {
-    const fx = Math.min(cells - 1.001, Math.max(0, (x + half) / cell));
-    const fz = Math.min(cells - 1.001, Math.max(0, (z + half) / cell));
-    const c = Math.floor(fx);
-    const r = Math.floor(fz);
-    const tx = fx - c;
-    const tz = fz - r;
-    const at = (row: number, column: number) => distances[row * cells + column] ?? radius;
-    const top = at(r, c) * (1 - tx) + at(r, c + 1) * tx;
-    const bottom = at(r + 1, c) * (1 - tx) + at(r + 1, c + 1) * tx;
-    return top * (1 - tz) + bottom * tz;
-  };
-}
-
-/** The coastline's z for every x: past the northernmost road nearby, curling south beyond the ends of the track. */
-function coastlineZ(track: Track, perlin: ImprovedNoise): (x: number) => number {
-  const step = 5;
-  const half = fieldSize / 2;
-  const count = Math.floor(fieldSize / step) + 1;
-  const northEdge = new Array<number | null>(count).fill(null);
-
-  for (const sample of track.samples) {
-    const from = Math.max(0, Math.floor((sample.point.x - 24 + half) / step));
-    const to = Math.min(count - 1, Math.ceil((sample.point.x + 24 + half) / step));
-
-    for (let slot = from; slot <= to; slot++) {
-      northEdge[slot] = Math.max(northEdge[slot] ?? -Infinity, sample.point.z);
-    }
-  }
-
-  const known = northEdge.flatMap((z, slot) => (z === null ? [] : [{ slot, z }]));
-  const first = known[0];
-  const last = known[known.length - 1];
-  const raw = northEdge.map((z, slot) => {
-    if (z !== null) return z + coastOffset;
-
-    const edge = first && slot < first.slot ? first : last;
-
-    if (!edge) return coastOffset;
-
-    return edge.z + coastOffset - Math.abs(slot - edge.slot) * step * 0.5;
-  });
-
-  const smoothed = raw.map((_, slot) => {
-    let total = 0;
-    let weight = 0;
-
-    for (let offset = -4; offset <= 4; offset++) {
-      const neighbour = raw[slot + offset];
-
-      if (neighbour === undefined) continue;
-
-      total += neighbour;
-      weight++;
-    }
-
-    return total / weight + 5 * perlin.noise(slot * step * 0.025, 1.7, 0.3);
-  });
-
-  return (x) => {
-    const position = Math.min(count - 1.001, Math.max(0, (x + half) / step));
-    const slot = Math.floor(position);
-    const t = position - slot;
-    return (smoothed[slot] ?? 0) * (1 - t) + (smoothed[slot + 1] ?? 0) * t;
-  };
-}
-
-function rippleNormalMap(): CanvasTexture {
-  const size = 128;
-  const perlin = new ImprovedNoise();
-  const heights = new Float32Array(size * size);
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const angleX = (x / size) * Math.PI * 2;
-      const angleY = (y / size) * Math.PI * 2;
-      heights[y * size + x] =
-        perlin.noise(Math.cos(angleX) * 2, Math.sin(angleX) * 2 + Math.cos(angleY) * 2, Math.sin(angleY) * 2) +
-        0.5 * perlin.noise(Math.cos(angleX) * 5 + 9, Math.sin(angleX) * 5, Math.cos(angleY) * 5 + Math.sin(angleY) * 5);
-    }
-  }
-
-  const texture = canvasTexture(size, size, (context) => {
-    const image = context.createImageData(size, size);
-
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const at = (dx: number, dy: number) => heights[((y + dy + size) % size) * size + ((x + dx + size) % size)] ?? 0;
-        const nx = (at(-1, 0) - at(1, 0)) * 2;
-        const ny = (at(0, -1) - at(0, 1)) * 2;
-        const length = Math.hypot(nx, ny, 1);
-        const offset = (y * size + x) * 4;
-        image.data[offset] = (nx / length) * 127 + 128;
-        image.data[offset + 1] = (ny / length) * 127 + 128;
-        image.data[offset + 2] = (1 / length) * 127 + 128;
-        image.data[offset + 3] = 255;
-      }
-    }
-
-    context.putImageData(image, 0, 0);
-  });
-  texture.colorSpace = NoColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  return texture;
-}
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
+  rocks.count = instance;
+  rocks.receiveShadow = rocks.castShadow = true;
+  return rocks;
 }
