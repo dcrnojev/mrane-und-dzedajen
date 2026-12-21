@@ -191,9 +191,9 @@ export interface Station {
 }
 export interface Effect {
   a: Point;
-  b: Point;
+  b: Unit;
   side: Side;
-  life: number;
+  age: number;
   burst: boolean;
 }
 export const wavePeriod = 21;
@@ -267,9 +267,9 @@ export class Battle {
     target.flash = 0.1;
     this.effects.push({
       a: { x: origin.x, y: origin.y },
-      b: { x: target.x, y: target.y },
+      b: target,
       side,
-      life: 0.14,
+      age: 0,
       burst: false,
     });
     if (target.hp === 0) {
@@ -277,7 +277,7 @@ export class Battle {
         a: target,
         b: target,
         side,
-        life: 0.48,
+        age: 0,
         burst: true,
       });
       if (target.side === -1) this.credits += target instanceof Ship ? Math.ceil(target.hull.hp / 25) : 55;
@@ -334,7 +334,7 @@ export class Battle {
     this.remaining -= dt;
     if (this.remaining <= 0) this.nextWave();
     this.deploy();
-    this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
+    this.effects = this.effects.filter((e) => (e.age += dt) < (e.burst ? 0.85 : 0.36));
     for (const u of [this.home, this.away, this.fort, ...this.ships]) u.flash -= dt;
     this.defend(this.home, this.home, 1, 183, 8, 0.65, dt);
     this.defend(this.away, this.away, -1, 183, 9, 0.6, dt);

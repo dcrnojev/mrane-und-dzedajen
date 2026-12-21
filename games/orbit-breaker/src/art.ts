@@ -86,7 +86,10 @@ function world(index: number) {
         const d = Math.hypot(a, b * 3.65);
         if (d < 29 || d > 42 || (d > 36 && d < 38)) continue;
         g.fillStyle = d < 31 ? "#b65479" : d < 33 ? "#ffab80" : d < 36 ? "#ffdda0" : "#df7e79";
-        if (!front && a > 0) g.fillStyle = "#87396b";
+        // Project the ring point onto the shadow axis, with depth from the tilted ring plane.
+        const depth = b * Math.sqrt(3.65 ** 2 - 1);
+        const along = x * 0.8 + y * 0.2 - depth * Math.sqrt(0.32);
+        if (along > 0 && d * d - along * along < rad * rad) g.fillStyle = d < 33 || d > 36 ? "#662d5d" : "#a74c70";
         g.fillRect(x + 43, y + 32, 1, 1);
       }
   }
@@ -111,7 +114,6 @@ function world(index: number) {
         const land = haze(3 * u + 11, 3.8 * v + z * 0.8);
         light += land > 0.54 ? 1 : -0.9;
         if (land > 0.64) light += 0.7;
-        if (noise(u * 3 + 13, 13 * v + z) > 0.8) light += 1.3;
       } else {
         const line = v + 0.21 * u + 0.14 * z;
         light += Math.sin(line * 18) * 0.74 + Math.cos(line * 39) * 0.48 + (n - 0.5) * 2;
@@ -122,24 +124,39 @@ function world(index: number) {
       g.fillRect(x + 43, y + 32, 1, 1);
     }
   ring(true);
-  if (rock) {
-    for (const [x, y, r] of [
-      [22, 24, 3],
-      [56, 15, 2],
-      [60, 43, 4],
-      [32, 50, 2],
-    ] as const) {
-      for (let dy = -r; dy <= r; dy++)
-        for (let dx = -r; dx <= r; dx++) {
-          if (Math.hypot(dx, dy) > r + 0.35) continue;
-          g.fillStyle = colors[Math.max(1, Math.floor(4 - (dx + dy) * 0.6))]!;
-          g.fillRect(x + dx, y + dy, 1, 1);
-        }
-    }
-  }
   return g.canvas;
 }
 export const worlds = palettes.map((_, i) => world(i));
+
+export const clouds = Array.from({ length: 64 }, (_, step) => {
+  const g = surface(48, 48);
+  for (let y = -23; y <= 23; y++)
+    for (let x = -23; x <= 23; x++) {
+      const z = Math.sqrt(24 * 24 - x * x - y * y);
+      if (!(z > 0)) continue;
+      const longitude = Math.atan2(x, z) - (step * Math.PI) / 32;
+      const density = noise(10 + Math.sin(longitude) * 4, y * 0.27 + Math.cos(longitude) * 2 + z * 0.07);
+      if (density < 0.64) continue;
+      const lit = z - x - y > 0;
+      g.fillStyle = lit ? "#edffff" : "#7bcaff";
+      g.globalAlpha = (density > 0.78 ? 0.88 : 0.52) * (lit ? 1 : 0.48);
+      g.fillRect(x + 24, y + 24, 1, 1);
+    }
+  return g.canvas;
+});
+
+export const fragments = [2, 3].map((index) => {
+  const g = surface(8, 7);
+  const rows = ["..6654", ".655543", "76544542", "55433432", ".432232", "..3211", "...1"];
+  rows.forEach((row, y) => {
+    for (const [x, value] of [...row].entries()) {
+      if (value === ".") continue;
+      g.fillStyle = palettes[index]![Number(value)]!;
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+  return g.canvas;
+});
 
 const paint = [
   "070e24 1c2546 30416a 6177a2 a6bddc f4fcff 1366be 14bde0 4dffff eaffff",
@@ -194,6 +211,33 @@ export function craft(model: number, team: number) {
   return g.canvas;
 }
 export const vessels = [0, 1].map((side) => [0, 1, 2, 3].map((h) => craft(h, side)));
+function station(level: number, step: number) {
+  const g = surface(31, 31);
+  const tower = vessels[0]![3]!;
+  const panels = level === 1 ? step : 6;
+  const inset = 6 - panels;
+  if (level === 2) {
+    for (let y = -14; y <= 14; y++)
+      for (let x = -14; x <= 14; x++) {
+        const r = Math.hypot(x, y);
+        if (r < 10 || r > 14 || Math.min(Math.abs(x), Math.abs(y)) > 1 + step * 1.5) continue;
+        g.fillStyle = r < 11 || r > 13 ? "#070e24" : r < 12 ? "#1366be" : "#4dffff";
+        g.fillRect(15 + x, 15 + y, 1, 1);
+      }
+    for (const x of [-1, 1])
+      for (const y of [-1, 1]) {
+        const offset = 5 + Math.round(step * 0.66);
+        g.fillStyle = "#141831";
+        g.fillRect(13 + x * offset, 13 + y * offset, 5, 5);
+        g.fillStyle = "#ffcc46";
+        g.fillRect(14 + x * offset, 14 + y * offset, 3, 3);
+      }
+  }
+  g.drawImage(tower, inset, 0, tower.width - 2 * inset, tower.height, 6 + inset, 8, tower.width - 2 * inset, tower.height);
+  return g.canvas;
+}
+export const stationFrames = [1, 2].map((level) => Array.from({ length: 7 }, (_, step) => station(level, step)));
+
 function citadel(side: number) {
   const g = surface(65, 65);
   const palette = paint[side]!;

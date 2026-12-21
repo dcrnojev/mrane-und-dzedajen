@@ -247,11 +247,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && started && !dialog.open) show();
 });
 let previous = performance.now(),
+  planningTime = 0,
   accumulator = 0,
   lastShot = 0;
 const held = new Set<string>();
 function frame(now: number) {
-  const elapsed = Math.min(0.1, (now - previous) / 1000);
+  // The first animation frame can predate module startup. Sprite frames need a nonnegative clock.
+  const elapsed = Math.max(0, Math.min(0.1, (now - previous) / 1000));
   previous = now;
   for (let i = 0; i < 3; i++) {
     const code = "Digit" + (i + 1);
@@ -262,6 +264,7 @@ function frame(now: number) {
     }
   }
   if (now >= messageUntil) setText("toast", "");
+  if (!started && !dialog.open) planningTime += elapsed;
   if (started && !dialog.open) {
     const wave = battle.wave;
     const before = battle.elapsed;
@@ -272,8 +275,8 @@ function frame(now: number) {
     }
     if (battle.ships.some((s) => s.deployedAt > before && s.side === 1 && s.hull === fleet[2])) dreadnoughtLaunch();
     if (battle.wave !== wave && wave) message("Wave " + battle.wave + " incoming");
-    if (battle.effects.length && now - lastShot > 180) {
-      const burst = battle.effects.some((e) => e.burst);
+    if (now - lastShot > 180 && battle.effects.some((e) => e.age < (e.burst ? 0.48 : 0.14))) {
+      const burst = battle.effects.some((e) => e.burst && e.age < 0.48);
       ping(burst ? 170 : 810, burst ? 40 : 265, 0.14, burst ? 0.034 : 0.012);
       lastShot = now;
     }
@@ -283,7 +286,7 @@ function frame(now: number) {
     }
   }
   status();
-  board.draw(battle, started ? battle.elapsed : now / 1000, selected);
+  board.draw(battle, planningTime + battle.elapsed, selected);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

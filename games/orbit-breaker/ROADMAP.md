@@ -5,22 +5,11 @@ and bright faction colors of the pixel art as the visual reference. The items be
 
 ## 1. Graphics and small details
 
-- [ ] **Distinguish upgraded stations.** Give them a second ring or a larger silhouette visible at phone size.
-- [ ] **Bring the system to life.** Animate clouds over the ocean planet, cast the ringed planet's shadow across its
-      rings and let asteroid fragments tumble. Keep the route and build markers clear in `src/board.ts`.
 - [ ] **Try one 3D ship.** Export a Blender dreadnought from `assets-src/` to `assets/` as a GLB. Compare a top-down
       orthographic render with the sprite at actual play size before modeling the rest of the fleet. Keep movement,
       targeting and damage in `src/battle.ts`.
 
-## 2. Visual effects
-
-- [ ] **Give fighters short flickering trails** to distinguish them from the dreadnought's slow flare in `src/board.ts`.
-- [ ] **Show what a hit did.** Extend the effects drawn in `src/board.ts` with shield ripples, hull sparks and
-      drifting debris.
-- [ ] **Show construction in stages.** Unfold panels and light up the station when claimed. Check that the animation
-      never hides prices or delays a follow-up order.
-
-## 3. Sound effects and music
+## 2. Sound effects and music
 
 - [ ] **Make actions distinguishable by ear.** Expand the current `ping` sounds in `src/main.ts` into separate cues
       for launches, station upgrades, impacts and core warnings. Limit overlapping hits so a fighter swarm stays
@@ -30,7 +19,7 @@ and bright faction colors of the pixel art as the visual reference. The items be
 - [ ] **Mix and test.** Give music and effects separate volume controls. Check pause, restart and tab switching for
       overlapping loops. Keep music at its original tempo when battle speed changes.
 
-## 4. Levels and campaign
+## 3. Levels and campaign
 
 - [ ] **Make the current board level one.** Move route points, core positions, sites and hostile ownership into
       level data. Replace the fixed `sites[5]` reference in `src/battle.ts`. Replay the original siege to check parity.
@@ -41,7 +30,7 @@ and bright faction colors of the pixel art as the visual reference. The items be
 - [ ] **Try a branching route.** Offer a short path past a hostile station and a longer detour. Preview the route
       before launch. Test targeting at the split and spacing where the fleets merge.
 
-## 5. Factions
+## 4. Factions
 
 - [ ] **Introduce one rival fleet.** Try asteroid salvagers with patchwork hulls, mismatched engines and a rattling
       launch sound. Let them reclaim wreckage for credits. Make their ships recognizable even without team colors.
@@ -50,14 +39,14 @@ and bright faction colors of the pixel art as the visual reference. The items be
 - [ ] **Play both sides.** Test each faction on the opening map before adding more. Check that its signature ability
       changes which ships players buy and which sites they claim first.
 
-## 6. World-building and humor
+## 5. World-building and humor
 
 - [ ] **Name the places players fight over.** Give each system a commander, a short briefing and one memorable
       detail. The mining guild might insist its shattered moon is still under warranty.
 - [ ] **Let commanders react.** Write short lines for the first capture, a boss arrival and a narrow win. Keep
       callouts away from the flight path and skip repeat briefings on retry.
 
-## 7. Gameplay depth
+## 6. Gameplay depth
 
 - [ ] **Preview the next wave.** Extract the fleet selection from `Battle.nextWave` in `src/battle.ts`. Use the same
       function for spawning and for a small preview beside the timer in `src/main.ts`. Show the first wave during
@@ -75,7 +64,7 @@ and bright faction colors of the pixel art as the visual reference. The items be
 - [ ] **Try a fleet boost.** Give the player one short burst of speed per wave to help escorts catch a dreadnought.
       Measure duration in battle time so pause and 2× speed work consistently.
 
-## 8. Cooperative play and multiplayer
+## 7. Cooperative play and multiplayer
 
 - [ ] **Start with local co-op.** Let one player build stations while the other launches ships. Test whether a
       shared credit pool creates fun arguments or leaves one player waiting.

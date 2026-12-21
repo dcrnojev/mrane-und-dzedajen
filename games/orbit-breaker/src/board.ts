@@ -1,13 +1,21 @@
-import { Battle, along, fleet, laneLength, route, type Point, type Ship, type Unit } from "./battle";
-import { cores, stars, vessels, worlds } from "./art";
+import { Battle, Ship, along, fleet, laneLength, route, type Effect, type Point, type Station, type Unit } from "./battle";
+import { clouds, cores, fragments, stars, stationFrames, vessels, worlds } from "./art";
 export const blue = "#52f5ff",
   red = "#ff526d";
+const shipWidths = [24, 37, 60];
+const fragmentOffsets = [
+  [-21, -8, 6],
+  [13, -17, 5],
+  [19, 9, 8],
+  [-11, 18, 4],
+] as const;
 
 export class Board {
   private g: CanvasRenderingContext2D;
   private sx = 1;
   private sy = 1;
   private scale = 1;
+  private builds = new WeakMap<Station, { level: number; start: number }>();
   constructor(canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
     const resize = () => {
@@ -60,13 +68,22 @@ export class Board {
   private engines(ship: Ship, angle: number, pixel: number, time: number) {
     const g = this.g;
     const age = time - ship.deployedAt;
-    const flare = Math.sin(Math.PI * Math.min(1, age / 2.4));
-    const length = Math.round(6 + 13 * flare + 1.5 * Math.sin(age * 5));
     const color = ship.side === 1 ? blue : red;
     g.save();
     g.translate(this.sx * ship.x, this.sy * ship.y);
     g.rotate(angle);
     g.scale(pixel, pixel);
+    if (ship.hull === fleet[0]) {
+      const reach = 5 + Math.round(2 * Math.sin(age * 24 + ship.offset));
+      g.fillStyle = color + "66";
+      g.fillRect(-6, -1.5, -reach - 2, 3);
+      g.fillStyle = color;
+      g.fillRect(-6, -0.5, -reach, 1);
+      g.restore();
+      return;
+    }
+    const flare = Math.sin(Math.PI * Math.min(1, age / 2.4));
+    const length = Math.round(6 + 13 * flare + 1.5 * Math.sin(age * 5));
     // Work in sprite pixels so each jet stays aligned with its nozzle through turns.
     for (const y of [-6, 0, 6]) {
       const reach = y === 0 ? length : Math.round(length * 0.7);
@@ -79,6 +96,110 @@ export class Board {
     }
     g.fillStyle = Math.sin(age * 4) > 0.5 ? "#fffac1" : "#ffae32";
     for (const y of [-10.5, 8.5]) g.fillRect(-8, y, 2, 2);
+    g.restore();
+  }
+  private terrain(t: Station, index: number, time: number) {
+    const p = t.site;
+    const pixel = p.radius / (p.kind === "Planet" ? 24 : p.kind === "Moon" ? 18 : 16);
+    this.sprite(worlds[index]!, p, pixel * 86);
+    if (index === 0) this.sprite(clouds[Math.floor(time * 6) % clouds.length]!, p, pixel * 48);
+    if (p.kind !== "Asteroid") return;
+    const g = this.g;
+    for (const [i, [x, y, w]] of fragmentOffsets.entries()) {
+      const angle = time * (0.4 + i * 0.1) + index + i * 4;
+      g.save();
+      g.translate(p.x * this.sx, p.y * this.sy);
+      g.scale(pixel * this.scale, pixel * this.scale);
+      g.translate(x + 2 * Math.cos(angle), y + 2 * Math.sin(angle));
+      g.rotate(i % 2 ? angle : -angle);
+      g.drawImage(fragments[index - 2]!, -w / 2, -w / 2, w, w);
+      g.restore();
+    }
+  }
+  private station(t: Station, time: number) {
+    let build = this.builds.get(t);
+    if (build?.level !== t.level) {
+      build = { level: t.level, start: time };
+      this.builds.set(t, build);
+    }
+    const age = time - build.start;
+    const frames = stationFrames[t.level - 1]!;
+    const step = Math.min(frames.length - 1, Math.floor(age * 9));
+    const pulse = Math.max(0, 1 - Math.abs(age - 0.7) * 3);
+    this.sprite(frames[step]!, t.site, 70);
+    this.glow(t.site, 16 + pulse * 17, pulse > 0.6 ? "#deffff" : blue + "aa");
+  }
+  private impact({ a, b, side, age }: Effect, fort: Unit) {
+    const g = this.g;
+    const x = (a.x - b.x) * this.sx;
+    const y = (a.y - b.y) * this.sy;
+    const radius = b instanceof Ship ? shipWidths[fleet.indexOf(b.hull)]! * 0.4 : b === fort ? 24 : 54;
+    g.save();
+    g.translate(b.x * this.sx, b.y * this.sy);
+    g.rotate(Math.atan2(y, x));
+    if (age < 0.14) {
+      g.globalAlpha = Math.min(1, (0.14 - age) * 12);
+      g.beginPath();
+      g.moveTo(Math.hypot(x, y), 0);
+      g.lineTo(radius * this.scale, 0);
+      g.strokeStyle = side === 1 ? blue : red;
+      g.lineWidth = 4 * this.scale;
+      g.stroke();
+      g.strokeStyle = "white";
+      g.lineWidth = this.scale;
+      g.stroke();
+    }
+    g.scale(this.scale, this.scale);
+    g.globalAlpha = 1 - age / 0.36;
+    const spread = 0.32 + age * 2.4;
+    g.beginPath();
+    g.arc(0, 0, radius + age * 26, -spread, spread);
+    g.strokeStyle = side === 1 ? red : blue;
+    g.lineWidth = 3;
+    g.stroke();
+    g.fillStyle = age < 0.1 ? "#ffffff" : "#ffd46b";
+    for (let i = -2; i <= 2; i++) {
+      const speed = i % 2 ? 61 : 34;
+      g.fillRect(radius + age * speed, i * (2 + age * 29), 4, 3);
+    }
+    g.restore();
+  }
+  private explosion({ a, age, side }: Effect, fort: Unit) {
+    const g = this.g;
+    g.save();
+    if (age < 0.48) {
+      g.globalAlpha = Math.min(1, (0.48 - age) * 5);
+      this.glow(a, 45, "#ffa341");
+    }
+    g.translate(a.x * this.sx, a.y * this.sy);
+    g.scale(this.scale, this.scale);
+    if (age < 0.48) {
+      if (a === fort) {
+        g.beginPath();
+        g.arc(0, 0, 25 + age * 130, 0, Math.PI * 2);
+        g.strokeStyle = "#ffd889";
+        g.lineWidth = 6;
+        g.stroke();
+      }
+      g.fillStyle = age < 0.23 ? "#fff0a5" : "#ff8b38";
+      for (let i = 0; i < 14; i++) {
+        const distance = age * ((i % 5) * 20 + 30);
+        g.fillRect(Math.sin(i * 17) * distance, Math.cos(i * 17) * distance, 4, 4);
+      }
+    }
+    g.globalAlpha = Math.min(1, (0.85 - age) * 3);
+    for (let i = 0; i < 5; i++) {
+      const distance = age * (32 + i * 8);
+      const direction = i * 1.26 + a.x;
+      g.save();
+      g.translate(Math.sin(direction) * distance, Math.cos(direction) * distance);
+      g.rotate(direction + age * (i % 2 ? 5 : -4));
+      g.fillStyle = "#232547";
+      g.fillRect(-4, -3, 8, 6);
+      g.fillStyle = side === 1 ? "#fe9586" : "#a6dbff";
+      g.fillRect(-3, -2, 5, 3);
+      g.restore();
+    }
     g.restore();
   }
   private road(time: number) {
@@ -137,14 +258,13 @@ export class Board {
       const p = t.site;
       const hostile = b.blocked(t);
       const color = hostile ? red : blue;
-      const width = p.radius * (p.kind === "Planet" ? 86 / 24 : p.kind === "Moon" ? 86 / 18 : 86 / 16);
       this.glow(p, p.radius * 1.7, t.level || hostile ? color + "99" : "#7168ff66");
-      this.sprite(worlds[i]!, p, width);
-      if (t.level || hostile) {
-        const tower = vessels[hostile ? 1 : 0]![3]!;
-        this.sprite(tower, p, t.level === 2 ? 54 : 43);
+      this.terrain(t, i, time);
+      if (t.level) this.station(t, time);
+      if (hostile) {
+        this.sprite(vessels[1]![3]!, p, 43);
         this.glow(p, 18, color + "aa");
-        if (hostile) this.bar(b.fort, p.radius + 8, 78);
+        this.bar(b.fort, p.radius + 8, 78);
       }
     }
     for (const u of [b.home, b.away]) {
@@ -155,50 +275,17 @@ export class Board {
     }
     for (const ship of b.ships) {
       const model = fleet.indexOf(ship.hull);
-      const w = [24, 37, 60][model]!;
+      const w = shipWidths[model]!;
       const angle = Math.atan2(this.sy * Math.sin(ship.angle), this.sx * Math.cos(ship.angle)) + (ship.side === 1 ? 0 : Math.PI);
       const image = vessels[ship.side === 1 ? 0 : 1]![model]!;
       this.sprite(image, ship, w, angle);
-      if (ship.hull === fleet[2]) this.engines(ship, angle, (this.scale * w) / image.width, time);
+      if (ship.hull !== fleet[1]) this.engines(ship, angle, (this.scale * w) / image.width, b.elapsed);
       if (ship.flash > 0) this.glow(ship, w * 0.53, "#ffffffb0");
       if (ship.hp < ship.maxHp) this.bar(ship, -w * 0.44, 24);
     }
     for (const effect of b.effects) {
-      const { a, b: end, side, life, burst } = effect;
-      const color = side === 1 ? blue : red;
-      g.save();
-      g.globalAlpha = Math.min(1, life * 5);
-      if (burst) {
-        if (a === b.fort) {
-          g.beginPath();
-          g.arc(a.x * this.sx, a.y * this.sy, (25 + (0.48 - life) * 130) * this.scale, 0, Math.PI * 2);
-          g.strokeStyle = "#ffd889";
-          g.lineWidth = 6 * this.scale;
-          g.stroke();
-        }
-        this.glow(a, 45, "#ffa341");
-        g.fillStyle = life > 0.25 ? "#fff0a5" : "#ff8b38";
-        for (let i = 0; i < 14; i++) {
-          const distance = (0.48 - life) * ((i % 5) * 20 + 30) * this.scale;
-          g.fillRect(
-            a.x * this.sx + Math.sin(i * 17) * distance,
-            a.y * this.sy + Math.cos(i * 17) * distance,
-            this.scale * 4,
-            this.scale * 4,
-          );
-        }
-      } else {
-        g.beginPath();
-        g.moveTo(a.x * this.sx, a.y * this.sy);
-        g.lineTo(end.x * this.sx, end.y * this.sy);
-        g.strokeStyle = color;
-        g.lineWidth = 4 * this.scale;
-        g.stroke();
-        g.strokeStyle = "white";
-        g.lineWidth = 1 * this.scale;
-        g.stroke();
-      }
-      g.restore();
+      if (effect.burst) this.explosion(effect, b.fort);
+      else this.impact(effect, b.fort);
     }
   }
 }
