@@ -168,6 +168,27 @@ canvas {
   cursor: pointer;
 }
 
+.og-panel .og-languages {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+  margin-bottom: 0.6rem;
+}
+
+.og-panel .og-languages button {
+  margin: 0;
+  padding: 0.35rem 0.7rem;
+  border: 2px solid #f3efe6;
+  background: transparent;
+  color: #f3efe6;
+  font-size: 0.85rem;
+}
+
+.og-panel .og-languages button[aria-pressed="true"] {
+  background: #f3efe6;
+  color: #141a2b;
+}
+
 .og-panel button:focus-visible {
   outline: 3px solid #7dffa8;
   outline-offset: 3px;

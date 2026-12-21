@@ -1,4 +1,5 @@
 import "./touch.css";
+import type { Texts } from "./i18n";
 
 const stickRadiusPx = 56;
 
@@ -11,7 +12,11 @@ export interface TouchState {
 }
 
 /** A floating thumbstick on the left half of the screen and two buttons on the right. */
-export function createTouchControls(): { read(): TouchState; setVisible(visible: boolean): void; setSneaking(sneaking: boolean): void } {
+export function createTouchControls(texts: Texts): {
+  read(): TouchState;
+  setVisible(visible: boolean): void;
+  setTexts(texts: Texts): void;
+} {
   const root = document.createElement("div");
   root.className = "og-touch";
   root.hidden = true;
@@ -25,20 +30,28 @@ export function createTouchControls(): { read(): TouchState; setVisible(visible:
   base.append(knob);
   stickArea.append(base);
 
-  const makeButton = (className: string, label: string, aria: string) => {
+  const makeButton = (className: string) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = className;
-    button.textContent = label;
-    button.setAttribute("aria-label", aria);
     root.append(button);
     return button;
   };
   root.append(stickArea);
-  const sneakButton = makeButton("og-sneak-button", "Šuljaj", "Šuljanje uključi ili isključi");
-  const throwButton = makeButton("og-throw-button", "Baci", "Baci kamenčić soli");
-  const pauseButton = makeButton("og-pause-button", "Ⅱ", "Pauza");
+  const sneakButton = makeButton("og-sneak-button");
+  const throwButton = makeButton("og-throw-button");
+  const pauseButton = makeButton("og-pause-button");
+  pauseButton.textContent = "Ⅱ";
   document.body.append(root);
+
+  function setTexts(next: Texts) {
+    sneakButton.textContent = next.sneakButton;
+    sneakButton.setAttribute("aria-label", next.sneakButtonLabel);
+    throwButton.textContent = next.throwButton;
+    throwButton.setAttribute("aria-label", next.throwButtonLabel);
+    pauseButton.setAttribute("aria-label", next.pauseButtonLabel);
+  }
+  setTexts(texts);
 
   let stickPointer: number | null = null;
   let originX = 0;
@@ -111,6 +124,6 @@ export function createTouchControls(): { read(): TouchState; setVisible(visible:
     setVisible(visible) {
       root.hidden = !visible;
     },
-    setSneaking,
+    setTexts,
   };
 }

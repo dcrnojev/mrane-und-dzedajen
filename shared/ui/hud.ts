@@ -9,10 +9,11 @@ export function addMenuLink(): void {
   document.body.appendChild(link);
 }
 
-/** Shows a short line of help, such as the controls, at the bottom of the screen. */
-export function addHint(text: string): void {
+/** Shows a short line of help, such as the controls, at the bottom of the screen. Returns it so its text can change. */
+export function addHint(text: string): HTMLElement {
   const hint = document.createElement("div");
   hint.className = "hud-hint";
   hint.textContent = text;
   document.body.appendChild(hint);
+  return hint;
 }

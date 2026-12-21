@@ -1,4 +1,5 @@
 import "./hud.css";
+import { languageNames, type Language, type Texts } from "./i18n";
 import type { SecurityStatus } from "./security";
 
 export interface Overlay {
@@ -8,9 +9,14 @@ export interface Overlay {
   tone?: "plain" | "danger" | "win";
 }
 
-const statusText: Record<SecurityStatus, string> = { hidden: "SKRIVEN", suspicious: "SUMNJA", alert: "UZBUNA" };
+/** Language buttons shown on an overlay; picking one re-renders it. */
+export interface LanguagePicker {
+  current: Language;
+  choose(language: Language): void;
+}
 
-export function createHud() {
+export function createHud(initialTexts: Texts) {
+  let texts = initialTexts;
   const top = document.createElement("div");
   top.className = "og-top";
   const objective = document.createElement("div");
@@ -41,14 +47,28 @@ export function createHud() {
 
   let toastTimer = 0;
   let lastStatus = "";
+  let lastItems: [boolean, boolean] = [false, false];
+
+  function renderItems() {
+    const [hasKey, hasLump] = lastItems;
+    items.textContent = [hasKey ? texts.keyItem : "", hasLump ? texts.lumpItem : ""].filter(Boolean).join("  ");
+    items.hidden = !hasKey && !hasLump;
+  }
 
   return {
+    setTexts(next: Texts) {
+      texts = next;
+      lastStatus = "";
+      renderItems();
+    },
     setObjective(text: string) {
       objective.textContent = text;
     },
     setStatus(value: SecurityStatus, alarmSeconds: number, sneaking: boolean) {
       const text =
-        value === "alert" ? `${statusText.alert} ${Math.ceil(alarmSeconds)}` : statusText[value] + (sneaking ? " · šuljaš se" : "");
+        value === "alert"
+          ? `${texts.status.alert} ${Math.ceil(alarmSeconds)}`
+          : texts.status[value] + (sneaking ? texts.sneakingSuffix : "");
       const key = value + text;
       if (key === lastStatus) return;
       lastStatus = key;
@@ -56,8 +76,8 @@ export function createHud() {
       status.dataset.status = value;
     },
     setItems(hasKey: boolean, hasLump: boolean) {
-      items.textContent = [hasKey ? "🔑 ključ" : "", hasLump ? "🧂 Grudva" : ""].filter(Boolean).join("  ");
-      items.hidden = !hasKey && !hasLump;
+      lastItems = [hasKey, hasLump];
+      renderItems();
     },
     showToast(text: string, seconds = 2.5) {
       toast.textContent = text;
@@ -75,10 +95,26 @@ export function createHud() {
       toastTimer -= dt;
       if (toastTimer <= 0) toast.classList.remove("og-visible");
     },
-    /** Shows a full-screen panel; resolves when its button is pressed. */
-    showOverlay({ title, body, button, tone = "plain" }: Overlay, onClose: () => void) {
+    /** Shows a full-screen panel; `onClose` runs when its button is pressed. */
+    showOverlay({ title, body, button, tone = "plain" }: Overlay, onClose: () => void, languages?: LanguagePicker) {
       panel.replaceChildren();
       panel.dataset.tone = tone;
+      if (languages) {
+        const picker = document.createElement("div");
+        picker.className = "og-languages";
+        picker.setAttribute("role", "group");
+        picker.setAttribute("aria-label", texts.languageLabel);
+        for (const language of Object.keys(languageNames) as Language[]) {
+          const choice = document.createElement("button");
+          choice.type = "button";
+          choice.textContent = languageNames[language];
+          choice.lang = language;
+          choice.setAttribute("aria-pressed", String(language === languages.current));
+          choice.addEventListener("click", () => languages.choose(language));
+          picker.append(choice);
+        }
+        panel.append(picker);
+      }
       const heading = document.createElement("h1");
       heading.textContent = title;
       panel.append(heading);

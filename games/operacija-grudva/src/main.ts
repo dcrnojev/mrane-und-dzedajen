@@ -4,7 +4,8 @@ import { createKeyboard } from "#shared/input/keyboard";
 import { addHint, addMenuLink } from "#shared/ui/hud";
 import { NoiseRings, Pebble } from "./effects";
 import type { Noise } from "./guards";
-import { createHud } from "./hud";
+import { createHud, type Overlay } from "./hud";
+import { initialLanguage, saveLanguage, texts, type Language, type WinStats } from "./i18n";
 import { tileRows } from "./level";
 import { tileCenter, TileMap } from "./map";
 import { createBikeModel, createExitArrow, createKeyModel, createLumpModel } from "./models";
@@ -36,13 +37,16 @@ const doorPoints = map.find("D").map(tileCenter);
 const stage = createStage();
 const { scene, camera, renderer } = stage;
 const keyboard = createKeyboard();
-const touch = createTouchControls();
-const hud = createHud();
+let language: Language = initialLanguage();
+let t = texts[language];
+document.documentElement.lang = language;
+const touch = createTouchControls(t);
+const hud = createHud(t);
 const sound = new Sound();
 const usesTouch = window.matchMedia("(pointer: coarse)").matches;
 
 addMenuLink();
-if (!usesTouch) addHint("WASD ili strelice: hodaj · Shift: šuljaj se · Space: baci kamenčić soli · P: pauza · M: zvuk");
+const hint = usesTouch ? null : addHint(t.hint);
 touch.setVisible(usesTouch);
 window.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "touch") touch.setVisible(true);
@@ -111,29 +115,40 @@ function applyDevShortcuts(): void {
   }
 }
 
-const sneakControl = usesTouch ? "tipkom Šuljaj" : "držeći Shift";
-const throwControl = usesTouch ? "tipkom Baci" : "na Space";
-hud.showOverlay(
-  {
-    title: "OPERACIJA GRUDVA",
-    body: [
-      "Tuzla, noć. Grad je ime dobio po soli, a ispod njega je ima toliko da se tlo polako sliježe.",
-      "U Muzeju soli, usred stare Solane, čuva se Grudva: najslavnija grudva soli na Balkanu. Noćas je tvoja.",
-      "Uđi kroz rupu u ogradi kod Slane banje. Ključ muzeja je u portirnici kod glavne kapije. Uzmi Grudvu i vrati se do bicikla.",
-      `Čuvari vide samo ono što obasjaju. Šuljaj se ${sneakControl} pa te sakriju i niske gomile soli i sanduci. Kamenčićem soli (${throwControl}) ih pošalji na krivu stranu. Šljunak i slanica su bučni.`,
-    ],
-    button: "Kreni",
-  },
+openOverlay(
+  () => ({ title: t.briefingTitle, body: t.briefing(usesTouch), button: t.start }),
   () => {
     sound.unlock();
     phase = "playing";
   },
 );
 
+function setLanguage(next: Language): void {
+  language = next;
+  t = texts[next];
+  saveLanguage(next);
+  document.documentElement.lang = next;
+  if (hint) hint.textContent = t.hint;
+  touch.setTexts(t);
+  hud.setTexts(t);
+  refreshObjective();
+}
+
+/** Shows an overlay with the language buttons; switching language redraws it in place. */
+function openOverlay(build: () => Overlay, onClose: () => void): void {
+  hud.showOverlay(build(), onClose, {
+    current: language,
+    choose(next) {
+      setLanguage(next);
+      openOverlay(build, onClose);
+    },
+  });
+}
+
 function refreshObjective(): void {
-  if (player.carryingLump) hud.setObjective("Bježi s Grudvom do bicikla u Slanoj banji (jugozapad)");
-  else if (hasKey) hud.setObjective("Otključaj Muzej soli (sjever) i uzmi Grudvu");
-  else hud.setObjective("Nađi ključ muzeja u portirnici (jugoistok)");
+  if (player.carryingLump) hud.setObjective(t.objectiveEscape);
+  else if (hasKey) hud.setObjective(t.objectiveTakeLump);
+  else hud.setObjective(t.objectiveFindKey);
   hud.setItems(hasKey, player.carryingLump);
 }
 
@@ -164,7 +179,10 @@ function readControls() {
 function pause(): void {
   phase = "paused";
   sound.setSiren(false);
-  hud.showOverlay({ title: "PAUZA", body: ["Čuvari čekaju."], button: "Nastavi" }, () => (phase = "playing"));
+  openOverlay(
+    () => ({ title: t.pauseTitle, body: [t.pauseBody], button: t.resume }),
+    () => (phase = "playing"),
+  );
 }
 
 function getCaught(): void {
@@ -174,7 +192,7 @@ function getCaught(): void {
   sound.setSiren(false);
   sound.caught();
   hud.flash("#ff0000");
-  hud.showToast("UHVAĆEN! Probaj ponovo.", 1.8);
+  hud.showToast(t.caught, 1.8);
 }
 
 function respawn(): void {
@@ -193,18 +211,14 @@ function win(): void {
     .toString()
     .padStart(2, "0");
   const alarms = security.alarmsRaised;
-  const rank = alarms === 0 && timesCaught === 0 ? "Slani duh" : alarms <= 2 && timesCaught <= 1 ? "Lisica iz Kreke" : "Glasni turist";
-  hud.showOverlay(
-    {
-      title: "GRUDVA JE TVOJA!",
-      body: [
-        "Pedale, mrak i pola kile najslavnije soli na Balkanu u ruksaku.",
-        `Vrijeme: ${minutes}:${seconds}   Uzbune: ${alarms}   Uhvaćen: ${timesCaught}`,
-        `Rang: ${rank}`,
-      ],
-      button: "Igraj ponovo",
-      tone: "win",
-    },
+  const stats: WinStats = {
+    time: `${minutes}:${seconds}`,
+    alarms,
+    timesCaught,
+    rank: alarms === 0 && timesCaught === 0 ? "ghost" : alarms <= 2 && timesCaught <= 1 ? "fox" : "tourist",
+  };
+  openOverlay(
+    () => ({ title: t.winTitle, body: t.win(stats), button: t.playAgain, tone: "win" }),
     () => window.location.reload(),
   );
 }
@@ -247,7 +261,7 @@ function play(dt: number, controls: ReturnType<typeof readControls>): void {
     keyModel.visible = false;
     checkpoint = keyPoint;
     sound.pickup();
-    hud.showToast("Ključ muzeja!");
+    hud.showToast(t.keyFound);
     refreshObjective();
   }
 
@@ -257,11 +271,11 @@ function play(dt: number, controls: ReturnType<typeof readControls>): void {
     doorOpen = true;
     world.openDoor();
     sound.door();
-    hud.showToast("Vrata muzeja su otključana.");
+    hud.showToast(t.doorOpened);
   } else if (nearDoor && !doorOpen && lockedNoticeCooldown <= 0) {
     lockedNoticeCooldown = 3;
     sound.locked();
-    hud.showToast("Zaključano. Ključ je u portirnici.");
+    hud.showToast(t.doorLocked);
   }
 
   if (!player.carryingLump && distanceTo(lumpPoint) < pickupDistance + 0.2) {
@@ -271,7 +285,7 @@ function play(dt: number, controls: ReturnType<typeof readControls>): void {
     security.becomeWary();
     exitArrow.visible = true;
     sound.pickup();
-    hud.showToast("Grudva je tvoja! Čuvari su sad oprezniji.", 3.5);
+    hud.showToast(t.lumpTaken, 3.5);
     refreshObjective();
   }
 
@@ -316,7 +330,7 @@ stage.start((dt) => {
   const controls = readControls();
   if (controls.mute) {
     sound.setMuted(!sound.muted);
-    hud.showToast(sound.muted ? "Zvuk isključen" : "Zvuk uključen", 1.2);
+    hud.showToast(sound.muted ? t.soundOff : t.soundOn, 1.2);
   }
 
   world.update(elapsedSeconds);
