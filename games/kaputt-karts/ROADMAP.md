@@ -5,23 +5,19 @@ what's next, not what's done.
 
 ## Suggested order
 
-1. **Tune what just landed** by playing it: drift, effects, sounds, bloom and the new tracks were built in parallel
-   and have only had scripted test drives.
+1. **Playtest all three tracks.** Check drift feedback, sound balance and bloom during a full race.
 2. **Art style** decided before any Blender work, so models aren't made twice.
 3. **Custom karts**, then **levels**, both built on the Blender pipeline.
 4. **Music** last, once tracks have a theme to match.
 
 ## Tuning
 
-- **Slip thresholds** for skid marks, tyre smoke and screech (`skidSlip`, `smokeSlip` in `effects.ts`, `screechSlip`
-  in `sounds.ts`) were set before drifting existed; check they fire in drifts and hard corners, not on every bend.
+- **Check drift feedback** in tight corners and counter-steered drifts. Tune the shared skid strength in `kartWatch.ts`.
 - **Asphalt texture** reads as coarse gravel close to the camera (`canvasTexture.ts` and the road surface in
   `track.ts`).
 - **Bloom strength** and the flame brightness: boost flames only bloom where many overlap (`rendering.ts`,
   `effects.ts`).
-- **Top speed** is really about 43 because acceleration outpulls the speed limiter (`kart.ts`); fine as a feel, but
-  `baseTopSpeed` should say what the kart actually does.
-- **Sound mix**: horns, screech and the positional AI engines have never been heard by a person.
+- **Check the sound mix** by listening for the player's engine and drift charge cues among horns, tyre noise and nearby AI engines.
 
 ## Feel and controls
 

@@ -7,8 +7,8 @@ export interface KartState {
   readonly kart: Kart;
   /** Ground speed, ignoring the vertical part. */
   groundSpeed: number;
-  /** Sideways speed relative to where the kart points; signed, positive to the kart's right. */
-  lateralSlip: number;
+  /** 0 to 1, shared by tyre marks, smoke and screech. */
+  skidStrength: number;
   offRoad: boolean;
   onGround: boolean;
 }
@@ -46,6 +46,9 @@ const minBumpSpeed = 2.5;
 const bumpCooldownSeconds = 0.35;
 const bumpContactTolerance = 0.1;
 const maxBumpHeightGap = 1.5;
+const skidSlip = 8.5;
+const fullSkidSlip = 15;
+const driftSkid = 0.55;
 
 /** Spots landings, wall hits, bumps and finishes from kart state alone, so effects and sounds never touch the physics. */
 export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch {
@@ -53,7 +56,7 @@ export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch
   const states: KartState[] = karts.map((kart) => ({
     groundSpeed: 0,
     kart,
-    lateralSlip: 0,
+    skidStrength: 0,
     offRoad: false,
     onGround: true,
   }));
@@ -80,9 +83,12 @@ export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch
     const airborne = isAirborne(kart);
 
     state.groundSpeed = Math.hypot(kart.velocity.x, kart.velocity.z);
-    state.lateralSlip = -kart.velocity.x * Math.cos(kart.heading) + kart.velocity.z * Math.sin(kart.heading);
     state.offRoad = Math.abs(lateral) > trackHalfWidth;
     state.onGround = !airborne;
+
+    const slip = Math.abs(-kart.velocity.x * Math.cos(kart.heading) + kart.velocity.z * Math.sin(kart.heading));
+    const skid = (slip - skidSlip) / (fullSkidSlip - skidSlip);
+    state.skidStrength = airborne || state.offRoad ? 0 : Math.min(1, Math.max(kart.driftDirection ? driftSkid : 0, skid));
 
     if (history.wasAirborne && !airborne) {
       const fallSpeed = Math.max(0, -history.verticalSpeed);

@@ -67,9 +67,12 @@ export interface KartSetup {
 }
 
 export const kartRadius = 1.3;
-export const baseTopSpeed = 36;
 
 const acceleration = 24;
+const limiterRate = 3.15;
+export const cruiseSpeed = 36;
+/** Full throttle balances the limiter's drag at this speed. */
+export const baseTopSpeed = cruiseSpeed + acceleration / limiterRate;
 const boostAcceleration = 60;
 const brakeDeceleration = 45;
 const reverseTopSpeed = 10;
@@ -187,7 +190,7 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
   kart.starSeconds = Math.max(0, kart.starSeconds - deltaSeconds);
   const offTrack = Math.abs(lateralOffset(track, kart.position, kart.trackIndex)) > trackHalfWidth;
   const boosting = kart.boostSeconds > 0;
-  const topSpeed = baseTopSpeed * kart.topSpeedFactor * (boosting ? 1.45 : 1) * (offTrack && !boosting ? offTrackSpeedFactor : 1);
+  const limiterStart = cruiseSpeed * kart.topSpeedFactor * (boosting ? 1.45 : 1) * (offTrack && !boosting ? offTrackSpeedFactor : 1);
   const spinning = kart.spinSeconds > 0;
   const throttle = spinning ? 0 : controls.throttle;
 
@@ -202,18 +205,18 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
   updateDrift(kart, controls, along, onGround, offTrack, deltaSeconds);
 
   if (onGround) {
+    // Measure drag before accelerating so longer frames don't lower the top speed.
+    const drag = Math.max(0, along - limiterStart) * limiterRate;
     if (boosting) along += boostAcceleration * deltaSeconds;
     else if (throttle > 0) along += acceleration * throttle * deltaSeconds;
     else if (throttle < 0) along -= (along > 0 ? brakeDeceleration : acceleration) * -throttle * deltaSeconds;
     else along -= Math.sign(along) * Math.min(Math.abs(along), rollingDrag * deltaSeconds);
 
-    if (along > topSpeed) along -= (along - topSpeed) * Math.min(1, 3 * deltaSeconds);
-
-    along = Math.max(along, -reverseTopSpeed);
+    along = Math.max(along - drag * deltaSeconds, -reverseTopSpeed);
 
     if (kart.driftDirection !== 0) {
       // A drift slides wide without scrubbing speed: grip turns the sideways speed back into forward speed.
-      const speed = Math.min(Math.hypot(along, across), Math.max(along, topSpeed));
+      const speed = Math.min(Math.hypot(along, across), Math.max(along, limiterStart));
       across *= Math.exp(-driftGrip * deltaSeconds);
       along = Math.sqrt(Math.max(0, speed ** 2 - across ** 2));
     } else across *= Math.exp(-(spinning ? spinGrip : grip) * deltaSeconds);
@@ -331,7 +334,7 @@ function turnSpeed(kart: Kart, along: number, onGround: boolean): number {
 
   if (!onGround) return kart.steer * turnRate * airFactor;
 
-  const speedRatio = Math.min(1, Math.abs(along) / baseTopSpeed);
+  const speedRatio = Math.min(1, Math.abs(along) / cruiseSpeed);
   const speedFactor = lowSpeedTurnFactor + (topSpeedTurnFactor - lowSpeedTurnFactor) * speedRatio;
   const rollingFactor = Math.max(-1, Math.min(1, along / fullSteerSpeed));
   return kart.steer * turnRate * speedFactor * rollingFactor;

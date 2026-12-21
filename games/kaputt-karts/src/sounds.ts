@@ -63,9 +63,7 @@ const pannerSettings: PannerOptions = {
   refDistance: 5,
   rolloffFactor: 1.3,
 };
-const screechSlip = 9;
-const fullScreechSlip = 16;
-const screechVolume = 0.29;
+const screechVolume = 0.24;
 const chargeNotes = [660, 880, 1100];
 const bumpHonkChance = 0.6;
 const bumpHonkCooldownSeconds = 2.5;
@@ -98,7 +96,7 @@ const horns: readonly Horn[] = [
   [note("sawtooth", [147, 140], 0.5, 0.09), note("sawtooth", [185, 176], 0.5, 0.07)],
   // Goose honk, twice.
   [note("sawtooth", [560, 400], 0.18, 0.09), note("sawtooth", [580, 410], 0.22, 0.09, 0.24)],
-  [note("square", [392, 392], 0.35, 0.12), note("square", [494, 494], 0.35, 0.1)],
+  [note("square", [392, 392], 0.35, 0.095), note("square", [494, 494], 0.35, 0.08)],
   // Ship's foghorn.
   [note("sawtooth", [98, 95], 0.9, 0.12), note("sawtooth", [147, 143], 0.9, 0.08)],
 ];
@@ -108,7 +106,6 @@ export function createSounds(): Sounds {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
-  let screechNoise: AudioBufferSourceNode | null = null;
   let exhaust: AudioBuffer | null = null;
   let paused = false;
   let watch: KartWatch | null = null;
@@ -151,10 +148,6 @@ export function createSounds(): Sounds {
     playReaction = createReactions(context, master);
     noiseBuffer = createNoiseBuffer(context);
     exhaust = createExhaust(context);
-    screechNoise = context.createBufferSource();
-    screechNoise.buffer = noiseBuffer;
-    screechNoise.loop = true;
-    screechNoise.start();
   };
 
   window.addEventListener("keydown", unlock);
@@ -258,7 +251,7 @@ export function createSounds(): Sounds {
   const voiceFor = (kart: Kart): KartVoice | null => {
     const existing = voices.get(kart);
 
-    if (existing || !context || !master || !screechNoise || !noiseBuffer || !exhaust) return existing ?? null;
+    if (existing || !context || !master || !noiseBuffer || !exhaust) return existing ?? null;
 
     const panner = kart.isPlayer ? null : new PannerNode(context, pannerSettings);
     const output = panner ?? master;
@@ -270,7 +263,12 @@ export function createSounds(): Sounds {
     filter.Q.value = 6;
     const gain = context.createGain();
     gain.gain.value = 0;
+    // Offset each loop so nearby karts skidding together don't amplify the same noise samples.
+    const screechNoise = context.createBufferSource();
+    screechNoise.buffer = noiseBuffer;
+    screechNoise.loop = true;
     screechNoise.connect(filter).connect(gain).connect(output);
+    screechNoise.start(0, Math.random() * noiseBuffer.duration);
 
     const pitch = kart.isPlayer ? 1 : 0.84 + voices.size * 0.06;
     const voice: KartVoice = {
@@ -302,10 +300,7 @@ export function createSounds(): Sounds {
     }
     voice.tier = tier;
 
-    const slip = Math.abs(state.lateralSlip);
-    const skid = (slip - screechSlip) / (fullScreechSlip - screechSlip);
-    const drift = kart.driftDirection ? 0.44 + 0.09 * tier : 0;
-    const screech = state.onGround && !state.offRoad ? Math.min(1, Math.max(drift, skid)) : 0;
+    const screech = Math.min(1, state.skidStrength * (1 + tier * 0.1));
     const volume = kart.isPlayer ? screechVolume : screechVolume * 0.45;
     voice.screech.gain.gain.setTargetAtTime(screech * volume, now, 0.04);
     voice.screech.filter.frequency.setTargetAtTime(900 + screech * 850 + 95 * Math.sin(now * 28), now, 0.035);

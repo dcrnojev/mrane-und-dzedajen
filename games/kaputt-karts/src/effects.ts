@@ -29,10 +29,6 @@ const softCapacity = 1600;
 const glowCapacity = 700;
 const skidSegmentCapacity = 1800;
 
-/** Sideways slip (units per second) where marks, smoke and full darkness start. */
-const skidSlip = 9;
-const fullSkidSlip = 15;
-const smokeSlip = 10;
 const smokePerSecond = 62;
 const dustMinSpeed = 4;
 const dustPerSecondAtTopSpeed = 34;
@@ -318,9 +314,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
       star.scale.setScalar(Math.min(1, kart.starSeconds * 2));
     });
 
-    const slip = Math.abs(state.lateralSlip);
-    const skidding = state.onGround && !state.offRoad && slip > skidSlip;
-    const skidStrength = Math.min(1, 0.35 + (0.65 * (slip - skidSlip)) / (fullSkidSlip - skidSlip));
+    const markStrength = 0.35 + 0.65 * state.skidStrength;
     const yaw = kart.heading + kart.model.frame.rotation.y;
     across.set(-Math.cos(yaw), 0, Math.sin(yaw));
 
@@ -329,7 +323,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
 
       if (!trail) return;
 
-      if (skidding) skidMarks.press(trail, placeOnKart(kart, spot, 0), across, skidStrength, nowSeconds);
+      if (state.skidStrength > 0) skidMarks.press(trail, placeOnKart(kart, spot, 0), across, markStrength, nowSeconds);
       else skidMarks.lift(trail);
     });
 
@@ -340,9 +334,8 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
       emitFromWheels(kart, emitter.rearWheels, dirtDust, count);
     }
 
-    const smoke = Math.max(kart.driftDirection ? 0.78 : 0, (slip - smokeSlip) / 5);
-    if (state.onGround && !state.offRoad && smoke > 0) {
-      emitter.smokeDebt += smokePerSecond * Math.min(1, smoke) * deltaSeconds;
+    if (state.skidStrength > 0) {
+      emitter.smokeDebt += smokePerSecond * state.skidStrength * deltaSeconds;
       const count = Math.floor(emitter.smokeDebt);
       emitter.smokeDebt -= count;
       emitFromWheels(kart, emitter.rearWheels, tyreSmoke, count);

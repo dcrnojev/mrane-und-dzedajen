@@ -1,4 +1,4 @@
-import { baseTopSpeed, forwardSpeed, isAirborne, type Kart } from "./kart";
+import { cruiseSpeed, forwardSpeed, isAirborne, type Kart } from "./kart";
 
 export interface Engine {
   drive(kart: Kart, throttle: number, volume: number): void;
@@ -49,7 +49,7 @@ export function startEngine(
   isPlayer: boolean,
 ): Engine {
   const mix = context.createGain();
-  mix.gain.value = isPlayer ? 1 : 0.32;
+  mix.gain.value = isPlayer ? 1 : 0.25;
   mix.connect(output);
 
   function layer(buffer: AudioBuffer, type: BiquadFilterType, resonance: number, destination: AudioNode = mix) {
@@ -103,7 +103,7 @@ export function startEngine(
       // Widen the speed band once in overdrive so small corrections don't kick it out.
       const steady = Math.abs(speed - steadySpeed) <= (cruising ? 2.5 : 1);
       const canCruise = !boosting && !airborne && !kart.driftDirection;
-      if (!canCruise || gas === 0 || speed < baseTopSpeed || !steady) {
+      if (!canCruise || gas === 0 || speed < cruiseSpeed || !steady) {
         steadySpeed = speed;
         steadySince = now;
         // Lifting off shouldn't raise the revs. Stay in overdrive until the next shift.
