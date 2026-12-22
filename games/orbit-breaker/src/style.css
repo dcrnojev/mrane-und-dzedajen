@@ -688,6 +688,28 @@ button:active {
     font-size: 12px;
   }
 }
+/* A temporary three-button navigation bar can cover the dock without resizing the viewport. */
+@media (any-pointer: coarse), (max-width: 530px), (max-width: 1000px) and (max-height: 530px) {
+  footer {
+    padding-bottom: calc(8px + max(48px, env(safe-area-inset-bottom, 0px), env(safe-area-max-inset-bottom, 0px)));
+  }
+  @media (orientation: landscape) {
+    footer {
+      padding-left: calc(8px + max(48px, env(safe-area-inset-left, 0px)));
+      padding-right: calc(8px + max(48px, env(safe-area-inset-right, 0px)));
+    }
+    @media (max-width: 635px) and (max-height: 360px) {
+      .ship,
+      #go {
+        height: 54px;
+        gap: 0;
+      }
+      .ship canvas {
+        height: 19px;
+      }
+    }
+  }
+}
 @container (aspect-ratio < 1.23) {
   #board {
     left: 50%;
