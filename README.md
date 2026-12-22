@@ -48,7 +48,8 @@ The installed app opens the game menu. Once the first download finishes, the gam
 
 The Vite plugin in `scripts/pwa.ts` adds the same manifest to every page and generates `dist/sw.js` from the built files.
 Use `npm run build` and `npm run preview` to test offline play on localhost. The dev server skips worker registration.
-Close all open game and menu windows to let a downloaded update take over.
+Pages load from the network first, so a deploy shows up on the next page load. Offline play uses the last downloaded
+version, which is replaced once all open game and menu windows are closed.
 
 ## Mobile performance checks
 

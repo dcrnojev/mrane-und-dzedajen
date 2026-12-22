@@ -21,7 +21,13 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.pathname.endsWith("/")) url.pathname += "index.html";
-  // Track selection lives in the query string and uses the same game page.
-  if (request.mode === "navigate") url.search = "";
+  if (request.mode === "navigate") {
+    // Track selection lives in the query string and uses the same game page.
+    url.search = "";
+    // A fresh page names the current hashed files, so a deploy arrives without waiting for this worker to be replaced.
+    event.respondWith(fetch(request).catch(() => caches.match(url, { cacheName })));
+    return;
+  }
+
   event.respondWith(caches.match(url, { cacheName }).then((response) => response ?? fetch(request)));
 });
