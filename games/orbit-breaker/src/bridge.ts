@@ -1,10 +1,15 @@
 import { siteVersion } from "#shared/ui/version";
 import type { Soundtrack } from "./audio";
 import { Galaxy } from "./galaxy";
-import { portrait } from "./portraits";
+import { playTransmission } from "./cinematic";
+import { portrait, voices, type Voice } from "./portraits";
 import { button, choice, el, element, face, messageBox, paintTitle } from "./display";
 import {
   newCampaign,
+  act,
+  available,
+  firstLanding,
+  type Chapter,
   territory,
   income,
   build,
@@ -21,8 +26,9 @@ import {
   type Campaign,
   type Project,
 } from "./campaign";
-import { branches, factions, promotions, research, rivals, rift, type Faction, type Mission } from "./sector";
-import { chapters, answer, ending } from "./story";
+import { colony, opal, port, branches, factions, promotions, research, rivals, rift, type Faction, type Mission } from "./sector";
+import type { Hull } from "./battle";
+import { chapters, answer, ending, rookHail } from "./story";
 import { load, save } from "./save";
 
 export interface Sortie {
@@ -51,6 +57,10 @@ export class Bridge {
   private source: number | null = null;
   private routes: number[] = [];
   private count = 1;
+  private lastCall?: Chapter;
+  private advanceRadio?: (time: number) => void;
+  private outcome = "";
+  private arrival?: [number, number];
   private lastPortrait = 0;
   private autosaved = true;
   private music = 0.65;
@@ -72,8 +82,11 @@ export class Bridge {
   }
   draw(t: number) {
     this.galaxy.draw(landing.hidden ? this.state.stars : [], this.selected, this.source, t, this.routes);
-    if (panel.open && t - this.lastPortrait > 0.095) {
-      for (const canvas of panel.querySelectorAll<HTMLCanvasElement>(".portrait")) portrait(canvas, canvas.dataset.voice as Faction, t);
+    if (!landing.hidden && !panel.open) return;
+    if (t - this.lastPortrait > 0.095) {
+      if (!panel.open) this.advanceRadio?.(t);
+      for (const canvas of (panel.open ? panel : inspector).querySelectorAll<HTMLCanvasElement>(".portrait"))
+        portrait(canvas, canvas.dataset.voice as Voice, t);
       this.lastPortrait = t;
     }
   }
@@ -121,10 +134,13 @@ export class Bridge {
     const auto = this.autosaved ? load() : this.state;
     const checkpoint = load("checkpoint");
     const start = () => this.enter(newCampaign());
-    if (auto && !auto.result)
+    if (auto && !auto.result) {
+      const owned = territory(auto).length;
       modes.append(
-        choice("Continue", "Turn " + auto.turn + " · " + territory(auto).length + " systems", () => this.enter(auto), "primary"),
+        choice("Continue", "Turn " + auto.turn + " · " + owned + (owned === 1 ? " system" : " systems"), () => this.enter(auto), "primary"),
       );
+    }
+    if (auto?.result === "Victory") modes.append(button("Epilogue", () => this.enter(auto)));
     modes.append(
       button(
         "New campaign",
@@ -149,6 +165,7 @@ export class Bridge {
   private enter(c: Campaign) {
     panel.close();
     this.state = c;
+    this.outcome = "";
     this.selected = c.encounter?.to ?? c.stars.findIndex((s) => s.owner === "terran");
     this.screen(true);
     this.update();
@@ -194,10 +211,17 @@ export class Bridge {
       ),
     );
   }
-  recordResult(won: boolean) {
+  recordResult(won: boolean, lead?: Hull["name"]) {
     const before = this.state.rank;
-    if (resolveBattle(this.state, won)) this.autosaved = save(this.state);
-    return this.state.rank > before ? promotions[this.state.rank]![1] : "";
+    const { from, to, defending } = this.state.encounter!;
+    this.arrival = won && !defending ? [from, to] : undefined;
+    this.outcome = before
+      ? this.state.stars[to]!.name + (won ? (defending ? " defended" : " secured") : defending ? " lost" : " · Attack repelled")
+      : "";
+    if (resolveBattle(this.state, won, lead)) this.autosaved = save(this.state);
+    const reward = this.state.rank > before ? promotions[this.state.rank]![1] : "";
+    if (this.outcome && reward) this.outcome += " · " + reward;
+    return reward;
   }
   returnFromBattle(order: Sortie, won: boolean) {
     el("bridge").hidden = false;
@@ -207,6 +231,8 @@ export class Bridge {
       return;
     }
     if (this.state.encounter) this.recordResult(won);
+    if (this.arrival) this.galaxy.travel(...this.arrival, "terran");
+    this.arrival = undefined;
     this.screen(true);
     this.update();
   }
@@ -251,124 +277,176 @@ export class Bridge {
     this.autosaved = save(c);
     if (c.encounter) this.selected = c.encounter.to;
     this.render();
-    if (c.result) {
-      this.window(c.result === "Victory" ? "The sector is yours" : "Signal lost", false);
-      this.sound.setScene(c.result === "Victory" ? "victory" : "defeat", "terran");
-      panel.append(
-        messageBox("terran", ending(c)),
-        element("p", "Turn " + c.turn + " · " + territory(c).length + " systems · " + c.tech.length + " technologies"),
-        button("Return to title", () => this.title(), "primary"),
-      );
+    this.sound.setScene(c.result === "Victory" ? "victory" : c.result === "Defeat" ? "defeat" : "map", c.invasion ? "hollow" : "terran");
+    const last = c.inbox.at(-1);
+    if (last && last !== this.lastCall) {
+      this.lastCall = last;
+      if (!c.read.includes(last)) this.sound.play("transmission");
+    }
+  }
+  private openMessage(id: Chapter) {
+    const c = this.state;
+    if (!c.read.includes(id)) {
+      c.read.push(id);
+      this.autosaved = save(c);
+      this.render();
+    }
+    const event = chapters[id];
+    this.sound.play("transmission");
+    if (id === "silence" || id === "heart") {
+      this.window(event.heading, true, "cinematic");
+      playTransmission(panel, id, () => panel.close());
       return;
     }
-    const chapter = c.events[0];
-    if (chapter) {
-      const event = chapters[chapter];
-      this.window(event.heading, false);
-      this.sound.setScene("map", event.voice);
-      this.sound.play("transmission");
-      panel.append(messageBox(event.voice, event.line));
-      event.choices.forEach((option, i) =>
+    this.window(event.heading);
+    for (const [speaker, line] of event.lines) panel.append(messageBox(speaker, line));
+    const selected = c.answered[id];
+    if (selected !== undefined) panel.append(element("p", "Your reply · " + event.choices![selected]!.label));
+    if (!c.result && c.events.includes(id)) {
+      panel.append(element("small", "Reply now or come back any time."));
+      event.choices?.forEach((option, i) =>
         panel.append(
           choice(option.label, option.effect, () => {
-            answer(c, i);
-            panel.close();
-            this.update();
+            if (answer(c, id, i)) {
+              panel.close();
+              this.update();
+            }
           }),
         ),
       );
-    } else if (c.encounter) this.brief();
-    else this.sound.setScene("map", "terran");
-  }
-  private brief() {
-    const c = this.state;
-    const { to, from, defending, count } = c.encounter!;
-    const task = mission(c);
-    const target = c.stars[to]!;
-    const team = factions[task.enemy];
-    const title = (defending ? "Defend " : "Invade ") + target.name;
-    const briefing = (task.boss ? "Destroy the brood carrier and its core. " : "") + team.trait;
-    this.window(title, false);
-    this.sound.setScene("planning", task.enemy);
+    }
     panel.append(
-      messageBox(task.enemy, briefing, team.name),
-      element(
-        "p",
-        c.stars[from]!.name +
-          " → " +
-          target.name +
-          " · " +
-          count +
-          " inbound · Enemy strength " +
-          task.strength +
-          "/5 · Core support +" +
-          task.defense * 60,
-      ),
-      element(
-        "p",
-        task.stage === 0
-          ? "Build the two + stations for income. Queue fighters and keep launching them until the enemy core falls. Frigates arrive after this battle."
-          : promotions[c.rank]![0] +
-              " fleet · " +
-              ["Patrol", "Light resistance", "Organized resistance", "Heavy resistance"][task.stage!] +
-              ". Advance past neutral sites to build. Gold sites deal +3 damage per level.",
-      ),
-      button("Deploy fleet", () => this.battle({ campaign: true, mission: task, player: "terran", title, briefing }), "primary"),
-      button(defending ? "Yield system" : "Abandon attack", () => {
-        this.window("Stand down?", false);
-        panel.append(
-          element("p", defending ? "You will lose " + target.name + " and its defenders." : "Your expedition will be lost."),
-          button("Confirm retreat", () => {
-            panel.close();
-            this.recordResult(false);
-            this.update();
-          }),
-          button("Go back", () => this.brief(), "primary"),
-        );
-      }),
+      button("All communications", () => this.inbox()),
+      button("Back to sector", () => panel.close(), "primary"),
     );
+  }
+  private inbox() {
+    const c = this.state;
+    this.window("Communications");
+    for (const id of [...c.inbox].reverse()) {
+      const event = chapters[id];
+      const unread = !c.read.includes(id);
+      const status =
+        c.events.includes(id) && !c.result
+          ? "Reply available"
+          : c.answered[id] !== undefined
+            ? "Answered"
+            : id === "silence" || id === "heart"
+              ? "Play recording"
+              : "Transcript";
+      const [voice] = event.lines[0]!;
+      const row = choice(event.heading, voices[voice].speaker + " · " + status, () => this.openMessage(id), unread ? "unread" : "");
+      if (unread) row.prepend(element("span", "NEW"));
+      panel.append(row);
+    }
+    panel.append(button("Flight log", () => this.journal()));
+  }
+  private radio(id: Chapter, index = 0) {
+    const { lines } = chapters[id];
+    const link = button("", () => this.openMessage(id), "radio");
+    const speak = () => {
+      const [voice, line] = lines[index]!;
+      const content = element("span");
+      const label = element("b", voices[voice].speaker + " ›");
+      label.style.color = voices[voice].color;
+      content.append(label, element("small", line));
+      link.replaceChildren(face(voice), content);
+    };
+    speak();
+    inspector.append(link);
+    if (id !== "distress" && id !== "concession") return;
+    let next = 0;
+    this.advanceRadio = (time) => {
+      if (!next) next = time + 7;
+      if (time < next) return;
+      index++;
+      speak();
+      if (index === lines.length - 1) this.advanceRadio = undefined;
+      else next = time + 6;
+    };
+  }
+  private deploy() {
+    const c = this.state;
+    const task = mission(c);
+    const title = !c.rank ? "Flight training" : objective(c);
+    const briefing = !c.rank
+      ? "Run a drill against simulated targets. Your home is safe."
+      : (task.boss ? "Destroy the brood carrier and its core. " : "") + factions[task.enemy].trait;
+    this.battle({ campaign: true, mission: task, player: "terran", title, briefing });
   }
   private render() {
     const c = this.state;
     const gain = income(c);
     const command = button("☰", () => this.menu(), "menu-key");
     command.setAttribute("aria-label", "Command menu");
-    hud.replaceChildren(command, element("b", "Turn " + c.turn, "turn"));
-    for (const [label, value, extra] of [
-      ["Supply", c.supplies, gain.supplies],
-      ["Research", c.science, gain.science],
-      ["Orders", c.orders, 0],
-    ] as const) {
-      const stat = element("div", "", "stat");
-      stat.append(element("small", label), element("b", String(value)));
-      if (extra) stat.append(element("em", "+" + extra));
-      hud.append(stat);
+    hud.replaceChildren(command, element("b", !c.rank ? "Terran Union" : "Turn " + c.turn, "turn"));
+    const landing = firstLanding(c);
+    if (!c.rank) hud.append(element("small", "Kestrel · Local orbit", "kicker"));
+    else
+      for (const [label, value, extra, detail] of [
+        [
+          "Supply",
+          c.supplies,
+          gain.supplies,
+          "Pay for new fleets, buildings and aid. Every system adds one supply per turn. Refineries add two more.",
+        ],
+        [
+          "Research",
+          c.science,
+          gain.science,
+          "Spend research on permanent upgrades in the tech tree. Earn two per turn, plus one per lab.",
+        ],
+        ["Orders", c.orders, 0, "Each fleet movement costs one order, regardless of fleet size. End your turn to refresh both orders."],
+      ] as const) {
+        if ((landing && label !== "Orders") || (c.rank < 2 && label === "Research")) continue;
+        const stat = button(
+          "",
+          () => {
+            this.window(label);
+            panel.append(element("p", detail), element("p", extra ? "Next turn · +" + extra : "Two orders per turn"));
+          },
+          "stat",
+        );
+        stat.append(element("small", label), element("b", String(value)));
+        if (extra) stat.append(element("em", "+" + extra));
+        hud.append(stat);
+      }
+    const unread = c.inbox.filter((id) => !c.read.includes(id) && (chapters[id].choices || id === "silence" || id === "heart")).length;
+    toolbar.replaceChildren(button("Comms" + (unread ? " " + unread : ""), () => this.inbox(), unread ? "notice" : ""));
+    if (c.result) {
+      toolbar.append(button("Return to title", () => this.title(), "primary"));
+    } else if (c.encounter) {
+      toolbar.append(button(!c.rank ? "Start training ›" : "Deploy fleet ›", () => this.deploy(), "primary"));
+    } else if (!landing) {
+      if (c.rank >= 2)
+        toolbar.append(
+          button("Research", () => this.labs()),
+          button("Diplomacy", () => this.diplomacy()),
+        );
+      toolbar.append(
+        button(
+          "End turn ›",
+          () => {
+            this.outcome = "";
+            endTurn(c, (...args) => this.galaxy.travel(...args));
+            this.update();
+          },
+          "primary",
+        ),
+      );
     }
-    const end = button(
-      "End turn ›",
-      () => {
-        endTurn(c, (...args) => this.galaxy.travel(...args));
-        this.update();
-      },
-      "primary",
-    );
-    toolbar.replaceChildren(
-      button("Research", () => this.labs()),
-      button("Diplomacy", () => this.diplomacy()),
-      button("Log", () => this.journal()),
-      end,
-    );
     targets.replaceChildren();
     for (const [i, s] of c.stars.entries()) {
-      const btn = button("", () => this.select(i), "target");
+      if (!c.rank && i !== colony) continue;
+      const btn = button("", () => this.select(i), c.rank ? "target" : "target homeworld");
       btn.setAttribute(
         "aria-label",
         s.known
           ? s.name + " · " + (s.owner ? factions[s.owner].name + " · " + s.fleet + (s.fleet === 1 ? " fleet" : " fleets") : "Unclaimed")
           : "Uncharted system " + (i + 1),
       );
-      btn.style.left = s.x + "%";
-      btn.style.top = s.y + "%";
+      btn.style.left = (c.rank ? s.x : 50) + "%";
+      btn.style.top = (c.rank ? s.y : 50) + "%";
       targets.append(btn);
     }
     this.details();
@@ -376,8 +454,12 @@ export class Bridge {
   private select(i: number) {
     const c = this.state;
     this.selected = i;
+    if (firstLanding(c) && i === opal) {
+      this.source = colony;
+      this.routes = [opal];
+    }
     if (this.source !== null && this.routes.includes(i)) {
-      this.count = Math.min(c.stars[this.source]!.fleet, c.stars[i]!.owner === "terran" ? 5 - c.stars[i]!.fleet : 5);
+      this.count = firstLanding(c) ? 1 : Math.min(c.stars[this.source]!.fleet, c.stars[i]!.owner === "terran" ? 5 - c.stars[i]!.fleet : 5);
     } else {
       this.source = null;
       this.routes = [];
@@ -394,24 +476,110 @@ export class Bridge {
     const c = this.state;
     const i = this.selected;
     const s = c.stars[i];
-    inspector.replaceChildren(
-      element("small", "Mission · " + territory(c).length + "/12", "kicker"),
-      element("div", objective(c), "objective"),
-      button(
-        promotions[c.rank]![0] + " · " + (promotions[c.rank + 1] ? "Next " + promotions[c.rank + 1]![0] : "Max rank"),
-        () => this.ranks(),
-        "rank",
-      ),
-    );
+    this.advanceRadio = undefined;
+    inspector.replaceChildren(element("small", act(c), "kicker"), element("div", objective(c), "objective"));
+    inspector.scrollTop = 0;
     if (!this.autosaved) inspector.append(element("strong", "Storage unavailable · Progress unsaved"));
     if (!s) return;
+    if (firstLanding(c)) {
+      toolbar.querySelector(".primary")?.remove();
+      if (this.source === null) toolbar.append(button("Patrol Opal ›", () => this.select(opal), "primary"));
+    }
+    if (!c.rank) {
+      inspector.append(element("h3", "Kestrel"), element("div", "One station · Fighter wing", "owner"));
+      this.radio("distress");
+      inspector.append(element("p", "Practice with target drones. Take your time and retry as often as you like."));
+      return;
+    }
+    if (c.result) {
+      inspector.append(element("h3", c.result === "Victory" ? "Homeward" : "Signal lost"));
+      if (c.result === "Victory") inspector.append(button("Play final transmission", () => this.openMessage("heart"), "primary"));
+      inspector.append(
+        element("p", ending(c)),
+        element("small", "Turn " + c.turn + " · " + territory(c).length + " systems · " + c.tech.length + " technologies"),
+      );
+      return;
+    }
+    if (c.encounter) {
+      const { to, from, count, defending } = c.encounter;
+      const task = mission(c);
+      const disputed = to === opal && !c.inbox.includes("salvagers");
+      if (disputed) this.radio("concession");
+      inspector.append(
+        element("p", c.stars[from]!.name + " → " + c.stars[to]!.name + " · " + count + " inbound · " + factions[task.enemy].name),
+      );
+      if (disputed)
+        inspector.append(element("p", "Protect Opal’s miners. Build both + stations and keep launching fighters. Win to unlock frigates."));
+      else {
+        inspector.append(
+          element("small", "Enemy strength " + task.strength + "/5 · Core support +" + task.defense * 60),
+          element("p", factions[task.enemy].trait),
+        );
+        if (task.enemy === "hollow")
+          inspector.append(
+            element(
+              "small",
+              "Adaptation · +" + c.adaptation * 5 + "% hull" + (task.ally ? " · " + factions[task.ally].speaker + " inbound" : ""),
+            ),
+          );
+        if (task.boss)
+          inspector.append(
+            element("p", "Destroy both the brood carrier and its core. Bring plasma guns, hull upgrades and allied support."),
+          );
+        if (task.enemy === "scrap") inspector.append(messageBox("scrap", rookHail(c)));
+      }
+      inspector.append(
+        button(
+          defending ? "Yield system" : "Abandon attack",
+          () =>
+            this.confirm(
+              "Stand down?",
+              defending ? "You will lose " + c.stars[to]!.name + " and its defenders." : "Your expedition will be lost.",
+              "Confirm retreat",
+              () => {
+                this.recordResult(false);
+                this.update();
+              },
+            ),
+          "quiet",
+        ),
+      );
+      return;
+    }
+    if (this.source === null) {
+      if (firstLanding(c)) {
+        this.radio("patrol", 3);
+        inspector.append(element("p", "Opal’s miners need a patrol. Select Opal to send a fleet. Each move costs one order."));
+      } else {
+        if (c.invasion && !c.read.includes("silence"))
+          inspector.append(
+            choice("▶ The Noctis signal", "Emergency channel · Play recording", () => this.openMessage("silence"), "signal"),
+          );
+        else if (c.inbox.includes("heart") && !c.read.includes("heart"))
+          inspector.append(button("▶ Clear for approach", () => this.openMessage("heart"), "notice"));
+        else if (c.inbox.includes("echo") && !c.read.includes("echo") && !c.invasion) this.radio("echo");
+        else if (!c.invasion && c.rank === 2 && !c.read.includes("frontier")) this.radio("frontier");
+        else if (c.rank === 1 && !c.read.includes("salvagers")) this.radio("salvagers");
+        else if (c.invasion && c.events.includes("alliance") && !c.read.includes("alliance")) this.radio("alliance");
+        else if (c.inbox.includes("rescue") && !c.read.includes("rescue")) this.radio("rescue");
+        else if (c.events.includes("return") && !c.read.includes("return")) this.radio("return");
+        if (this.outcome) inspector.append(element("small", this.outcome, "outcome"));
+        inspector.append(
+          button(
+            promotions[c.rank]![0] + " · " + (promotions[c.rank + 1] ? "Next " + promotions[c.rank + 1]![0] : "Max rank"),
+            () => this.ranks(),
+            "rank",
+          ),
+        );
+      }
+    }
     const heading = element("h3", s.known ? s.name : "Uncharted");
     if (s.known && s.owner) heading.style.color = factions[s.owner].color;
     inspector.append(heading);
     inspector.scrollTop = 0;
     if (!s.known) {
       inspector.append(
-        element("p", i === rift && c.turn < 6 ? "No reply from this relay." : "Secure a neighboring system to reveal this sector."),
+        element("p", i === rift && !c.invasion ? "No reply from this relay." : "Secure a neighboring system to reveal this sector."),
       );
       return;
     }
@@ -422,6 +590,8 @@ export class Bridge {
         "owner",
       ),
     );
+    if (s.abandoned) inspector.append(element("p", "Evacuation complete. Empty docks and wreckage surround the relay."));
+    if (i === port && c.inbox.includes("port")) inspector.append(button("Freeports · Dockmaster Nia", () => this.openMessage("port")));
     if (this.source !== null) {
       const from = this.source;
       if (from === i) {
@@ -441,14 +611,15 @@ export class Bridge {
           button("+", () => change(1), "", this.count === max),
         );
         const verb = !s.owner ? "Claim" : s.owner === "terran" ? "Reinforce" : "Invade";
-        inspector.append(
-          element("p", "Fleets from " + a.name),
-          amount,
+        inspector.append(element("p", "Fleets from " + a.name), amount);
+        const actions = firstLanding(c) ? toolbar : inspector;
+        actions.append(
           button(
             verb + " " + s.name,
             () => {
               if (move(c, from, i, this.count)) {
-                this.galaxy.travel(from, i, "terran");
+                this.outcome = "";
+                if (!c.encounter || c.encounter.defending) this.galaxy.travel(from, i, "terran");
                 this.update();
                 this.sound.play("travel");
               }
@@ -470,7 +641,16 @@ export class Bridge {
           !routes.length,
         ),
       );
+      if (firstLanding(c)) return;
+      inspector.append(
+        element(
+          "small",
+          "Supplies buy fleets and buildings. Each world earns " + (c.tech.includes("trade") ? "two" : "one") + " per turn.",
+          "budget",
+        ),
+      );
       for (const key of Object.keys(projects) as Project[]) {
+        if (key === "lab" && c.rank < 2) continue;
         const [name, cost, detail] = projects[key];
         const done = key === "fleet" ? s.fleet === 5 : s[key];
         const btn = choice(
@@ -515,7 +695,14 @@ export class Bridge {
     const c = this.state;
     this.window("Research · " + c.science + " available", true, "wide");
     const tree = element("div", "", "tree");
+    panel.append(
+      element(
+        "p",
+        "Spend research on permanent upgrades. Labs increase research income." + (c.invasion ? " Experimental research is online." : ""),
+      ),
+    );
     for (const branch of branches) {
+      if (!available(c, branch.tech[0]!)) continue;
       const line = element("div");
       line.append(element("h3", branch.name));
       for (const id of branch.tech) {
@@ -550,7 +737,10 @@ export class Bridge {
     const c = this.state;
     this.window("Diplomacy");
     panel.append(
-      element("p", "A trade pact prevents mutual attacks and earns 1 supply per turn. Send aid once per faction each turn to build trust."),
+      element(
+        "p",
+        "Pacts stop attacks, open allied lanes and earn one supply each turn. Allied worlds count toward your objective. Send aid once a turn to improve relations.",
+      ),
     );
     for (const f of rivals) {
       const known = c.stars.some((s) => s.owner === f && s.known);
@@ -558,9 +748,19 @@ export class Bridge {
         panel.append(element("p", territory(c, f).length ? "Signal out of range" : factions[f].name + " · Disbanded"));
         continue;
       }
-      const trust = c.relations[f];
+      const relations = c.relations[f];
       panel.append(
-        messageBox(f, c.treaty[f] ? "Pact active · Trade lanes open" : "Trust " + trust + " · " + factions[f].trait, factions[f].name),
+        messageBox(
+          f,
+          c.treaty[f]
+            ? "Pact active · Trade lanes open"
+            : relations >= 1
+              ? "Friendly · Fleet support ready"
+              : relations === 0
+                ? "Neutral · One aid shipment to a pact"
+                : "Hostile · " + (1 - relations) + " aid shipments to a pact",
+          factions[f].name,
+        ),
       );
       const act = (action: "war" | "gift" | "peace") => {
         if (negotiate(c, f, action)) {
@@ -571,17 +771,20 @@ export class Bridge {
       if (c.treaty[f]) panel.append(button("Break pact", () => act("war")));
       else
         panel.append(
-          button("Send aid · 3 supply", () => act("gift"), "", c.gifts.includes(f) || c.supplies < 3 || trust >= 2),
-          button("Sign pact · 1 trust", () => act("peace"), "primary", trust < 1),
+          button("Send aid · 3 supply", () => act("gift"), "", c.gifts.includes(f) || c.supplies < 3 || relations >= 2),
+          button("Sign trade pact", () => act("peace"), "primary", relations < 1),
         );
     }
-    if (c.turn >= 6) panel.append(messageBox("hollow", "No response to diplomatic channels.", "The Hollow"));
+    if (c.invasion) panel.append(messageBox("hollow", "No response to diplomatic channels.", "The Hollow"));
   }
   private ranks() {
     const c = this.state;
     this.window("Fleet promotions");
     panel.append(
-      element("p", "Frigates arrive after Kestrel. Each battle you win after that earns one promotion. Defeats never cost you a rank."),
+      element(
+        "p",
+        "Frigates arrive after your first live victory. Each battle you win after that earns one promotion. Defeats never cost you a rank.",
+      ),
     );
     promotions.forEach(([title, details], i) => {
       const row = element("div", "", "entry");
@@ -597,12 +800,21 @@ export class Bridge {
     const c = this.state;
     this.window("Command");
     const checkpoint = load("checkpoint");
+    panel.append(button("Flight log", () => this.journal()));
+    if (!c.rank)
+      panel.append(element("p", "Start training when ready. Build one station and launch two fighter groups against simulated targets."));
+    else
+      panel.append(
+        element(
+          "p",
+          "Use two movement orders each turn. Claim linked systems or invade a rival to start a siege. A larger attacking group adds core health. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
+        ),
+      );
+    if (c.invasion)
+      panel.append(
+        element("p", "Hold seven systems with allies, take Noctis and clear the Hollow. Losing your last planet ends the campaign."),
+      );
     panel.append(
-      element(
-        "p",
-        "Use two movement orders each turn. Claim linked systems or invade a rival to start a siege. A larger attacking group adds core health. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
-      ),
-      element("p", "Win by holding seven systems including Noctis and clearing the Hollow. Lose your last system and the campaign ends."),
       element("small", this.autosaved ? "Autosaved · Battles reload from deployment" : "Storage unavailable · Not saved"),
       button("Save checkpoint", () => {
         if (save(c, "checkpoint")) this.menu();

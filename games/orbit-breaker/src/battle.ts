@@ -173,6 +173,7 @@ export class Unit {
 }
 export class Ship extends Unit {
   boss = false;
+  ally?: Mission["ally"];
   hatchedAt?: number;
   cloaked = false;
   link?: Ship;
@@ -204,9 +205,10 @@ export interface Effect {
   weapon?: "missile" | "plasma" | "strike";
 }
 export const wavePeriod = 21;
-const siteRank = [0, 1, 0, 3, 4, 4];
+const siteRank = [0, 2, 1, 4, 5, 5];
+export const reliefTime = 12;
 const stages = [
-  { period: 27, scouts: 2, grace: 2, hull: 0.5, perFleet: 0, corePower: 2, fortPower: 2 },
+  { period: 27, scouts: 2, grace: 2, hull: 0.5, perFleet: 0.025, corePower: 2, fortPower: 2 },
   { period: 24, scouts: 2, grace: 1, hull: 0.52, perFleet: 0.07, corePower: 4, fortPower: 5 },
   { period: 21, scouts: 1, grace: 0, hull: 0.59, perFleet: 0.05, corePower: 6, fortPower: 7 },
   { period: 19, scouts: 0, grace: 0, hull: 0.7, perFleet: 0.06, corePower: 7, fortPower: 8 },
@@ -220,7 +222,7 @@ export class Battle {
   readonly away: Unit;
   readonly fort: Unit;
   private readonly tech: Set<Tech>;
-  private readonly opposition: number;
+  private readonly enemyArmor: number;
   private wrecks = 0;
   private evolution = { 1: 0, "-1": 0 };
   private repairTime = 0;
@@ -228,6 +230,7 @@ export class Battle {
   stations: Station[] = sites.map((site) => ({ site, level: 0, reload: 0 }));
   ships: Ship[] = [];
   effects: Effect[] = [];
+  firstOrder?: Hull["name"];
   credits = 240;
   wave = 0;
   remaining = 0;
@@ -238,13 +241,17 @@ export class Battle {
     this.player = player;
     this.mission = mission;
     this.tech = new Set(mission?.tech);
-    if (mission?.stage !== undefined) this.stage = stages[Math.min(3, mission.stage)];
-    this.opposition = mission ? (this.stage?.hull ?? 0.7) + (this.stage?.perFleet ?? 0.1) * mission.strength : 1;
+    const patrol = mission?.rank === 1;
+    if (mission?.stage !== undefined) this.stage = stages[patrol ? 0 : Math.min(3, mission.stage)];
+    const opposition = mission ? (this.stage?.hull ?? 0.7) + (this.stage?.perFleet ?? 0.1) * mission.strength : 1;
+    this.enemyArmor = opposition * (mission?.enemy === "hollow" ? 1 + (mission.adaptation ?? 0) * 0.05 : 1);
     const defense = 60 * (mission?.defense ?? 0) + (this.tech.has("shields") ? 200 : 0);
     this.home = new Unit(106, 275, 1, 500 + defense);
-    const opening = mission?.stage === 0;
-    this.away = new Unit(1094, 275, -1, Math.round((opening ? 240 : 500) * this.opposition));
-    this.fort = new Unit(sites[5].x, sites[5].y, -1, Math.round((opening ? 96 : 325) * this.opposition));
+    this.away = new Unit(1094, 275, -1, Math.round((this.training ? 240 : patrol ? 360 : 500) * opposition));
+    this.fort = new Unit(sites[5].x, sites[5].y, -1, Math.round((this.training ? 0 : patrol ? 165 : 325) * opposition));
+  }
+  get training() {
+    return this.mission?.stage === 0;
   }
   stationIncome(t: Station) {
     return t.site.income + (this.tech.has("mining") && t.site.kind === "Asteroid" ? 1 : 0);
@@ -263,21 +270,22 @@ export class Battle {
     return t.site === sites[5] && this.fort.hp > 0;
   }
   controls(t: Station) {
+    if (this.training) return t.site === sites[0];
     if (this.blocked(t)) return false;
     if (t.site === sites[0] || t.site === sites[2]) return true;
     return this.furthestFront >= t.site.x - (t.site === sites[5] ? 100 : 0);
   }
   canLaunch(hull: Hull) {
-    const rank = this.mission?.rank ?? 5;
-    return hull === fleet[0] || (hull === fleet[1] ? rank >= 1 : rank >= 3);
+    const rank = this.mission?.rank ?? 6;
+    return hull === fleet[0] || (hull === fleet[1] ? rank >= 2 : rank >= 4);
   }
   levelLimit(t: Station) {
-    const rank = this.mission?.rank ?? 5;
+    const rank = this.mission?.rank ?? 6;
     if (rank < siteRank[sites.indexOf(t.site)]!) return 0;
-    return rank >= 2 ? 2 : 1;
+    return rank >= 3 ? 2 : 1;
   }
   upgraded(hull: Hull) {
-    return (this.mission?.rank ?? 0) >= (hull === fleet[0] ? 2 : hull === fleet[1] ? 4 : 5);
+    return (this.mission?.rank ?? 0) >= (hull === fleet[0] ? 3 : hull === fleet[1] ? 5 : 6);
   }
   build(t: Station) {
     if (!this.controls(t) || t.level >= this.levelLimit(t) || this.credits < t.site.price || this.result) return false;
@@ -286,8 +294,10 @@ export class Battle {
     return true;
   }
   buy(hull: Hull) {
+    if (this.training && !this.stations[0]!.level) return false;
     if (this.result || !this.canLaunch(hull) || this.credits < hull.price) return false;
     this.credits -= hull.price;
+    this.firstOrder ??= hull.name;
     this.order(hull, 1, 0);
     return true;
   }
@@ -325,7 +335,7 @@ export class Battle {
       if (time > this.elapsed) return true;
       const armor = (this.tech.has("armor") ? 1.25 : 1) + this.evolution[1] * 0.05 + (this.upgraded(hull) ? 0.25 : 0);
       const wave = this.stage ? Math.min(this.wave, 12) : this.wave;
-      const enemy = this.opposition * (1 + 0.07 * (wave - 1) + this.evolution[-1] * 0.05);
+      const enemy = this.enemyArmor * (1 + 0.07 * (wave - 1) + this.evolution[-1] * 0.05);
       const scale = side === 1 ? armor : boss ? enemy * (this.stage ? 2.8 : 2.4) : enemy;
       for (let i = 0; i < hull.count; i++) {
         const lane = hull.count === 1 ? this.lanes[side]++ % 3 : i;
@@ -351,7 +361,7 @@ export class Battle {
     carrier.hatchedAt = this.elapsed;
     for (const offset of [-46, 0, 46]) {
       const path = carrier.path - (offset === 0 ? 78 : 35);
-      this.ships.push(new Ship(-1, fleet[0], path, offset, this.opposition, this.elapsed));
+      this.ships.push(new Ship(-1, fleet[0], path, offset, this.enemyArmor, this.elapsed));
     }
   }
   private shoot(origin: Point, target: Unit, power: number, weapon?: Effect["weapon"]) {
@@ -447,6 +457,15 @@ export class Battle {
   }
   tick(dt: number) {
     if (this.result) return;
+    const ally = this.mission?.ally;
+    if (ally && this.elapsed < reliefTime && this.elapsed + dt >= reliefTime) {
+      const flagship = ally === "scrap";
+      for (const offset of flagship ? [46] : [-40, 40]) {
+        const ship = new Ship(1, flagship ? fleet[2] : fleet[1], laneLength * 0.24, offset, flagship ? 2 : 1.4, reliefTime);
+        ship.ally = ally;
+        this.ships.push(ship);
+      }
+    }
     this.elapsed += dt;
     this.strikeCooldown = Math.max(0, this.strikeCooldown - dt);
     this.credits += dt * this.income;
@@ -466,7 +485,7 @@ export class Battle {
         s.cloaked = s.hull === fleet[0] && this.tech.has("cloak") && this.elapsed - s.deployedAt < 6;
         if (repair && this.tech.has("repair") && s.hp > 0 && s.hp < s.maxHp) s.hp++;
       }
-      if ((s.side === 1 ? this.player : this.mission?.enemy) === "veyra") {
+      if ((s.side === 1 ? (s.ally ?? this.player) : this.mission?.enemy) === "veyra") {
         s.link = this.ships.find((other) => other !== s && other.side === s.side && other.hp > 0 && distance(other, s) < 90);
       }
     }

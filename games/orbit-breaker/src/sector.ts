@@ -40,7 +40,8 @@ export const branches: { name: string; tech: Tech[] }[] = [
 ];
 export const techCosts = [3, 5, 8];
 export const promotions = [
-  ["Patrol", "Fighters and two station sites"],
+  ["Cadet", "Fighters and one station at Kestrel"],
+  ["Patrol", "Fighters and a second station site"],
   ["Escort", "Frigates and a moon station"],
   ["Veterans", "Fighters gain 25% hull and damage. Stations can upgrade to level 2."],
   ["Siege", "Dreadnoughts and a second asteroid site"],
@@ -48,6 +49,8 @@ export const promotions = [
   ["Flagship", "Dreadnoughts gain 25% hull and damage."],
 ] as const;
 export interface Mission {
+  ally?: Rival;
+  adaptation?: number;
   rank?: number;
   stage?: number;
   enemy: Faction;
@@ -66,6 +69,7 @@ export interface Star {
   owner: Faction | null;
   fleet: number;
   known: boolean;
+  abandoned: boolean;
   mine: boolean;
   lab: boolean;
   fort: boolean;
@@ -73,11 +77,15 @@ export interface Star {
 
 export const rift = 11;
 export const colony = 1;
+export const opal = 3;
+export const cinder = 4;
+export const port = 5;
+export const echo = 10;
 export function sector(): Star[] {
   const chart: [string, number, number, number, Faction | null, number, number[]][] = [
-    ["Haven", 12, 16, 0, "terran", 1, [1, 3]],
-    ["Kestrel", 11, 49, 2, "terran", 3, [2, 3, 4]],
-    ["Mirren", 14, 81, 1, "terran", 2, [5]],
+    ["Haven", 12, 16, 0, null, 0, [1, 3]],
+    ["Kestrel", 11, 49, 0, "terran", 3, [2, 3, 4]],
+    ["Mirren", 14, 81, 1, null, 0, [5]],
     ["Opal", 35, 24, 4, null, 0, [4, 6]],
     ["Cinder", 39, 53, 3, "scrap", 2, [5, 6, 7]],
     ["Port 9", 36, 84, 0, null, 0, [7, 8]],
@@ -86,7 +94,7 @@ export function sector(): Star[] {
     ["Lyra", 60, 76, 1, "veyra", 2, [11]],
     ["Aster", 87, 22, 4, "veyra", 3, [10]],
     ["Echo", 88, 52, 5, null, 0, [11]],
-    ["Noctis", 87, 83, 3, null, 0, []],
+    ["Noctis", 87, 83, 3, "scrap", 2, []],
   ];
   const stars = chart.map(([name, x, y, terrain, owner, fleet, links]) => ({
     name,
@@ -97,6 +105,7 @@ export function sector(): Star[] {
     fleet,
     links,
     known: false,
+    abandoned: false,
     mine: false,
     lab: false,
     fort: false,

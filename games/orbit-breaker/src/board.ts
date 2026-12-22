@@ -5,6 +5,7 @@ export const blue = "#52f5ff",
   red = "#ff526d";
 const shipWidths = [24, 37, 60];
 function shipWidth(ship: Ship) {
+  if (ship.ally === "scrap") return 86;
   return ship.boss ? 125 : shipWidths[fleet.indexOf(ship.hull)]!;
 }
 const fragmentOffsets = [
@@ -415,6 +416,7 @@ export class Board {
       g.stroke();
     }
     for (const [i, t] of b.stations.entries()) {
+      if (b.training && i !== 0) continue;
       const p = t.site;
       const hostile = b.blocked(t);
       const color = hostile ? this.enemyColor : this.playerColor;
@@ -450,7 +452,8 @@ export class Board {
       const model = fleet.indexOf(ship.hull);
       const w = shipWidth(ship);
       const angle = Math.atan2(this.sy * Math.sin(ship.angle), this.sx * Math.cos(ship.angle)) + (ship.side === 1 ? 0 : Math.PI);
-      const image = (ship.side === 1 ? vessels[home]! : rivals)[model]!;
+      const image = (ship.side === 1 ? vessels[ship.ally ? livery[ship.ally] : home]! : rivals)[model]!;
+      if (ship.ally) this.glow(ship, w, factions[ship.ally].color + "99");
       if (ship.link?.hp) {
         const color = ship.side === 1 ? this.playerColor : this.enemyColor;
         g.beginPath();

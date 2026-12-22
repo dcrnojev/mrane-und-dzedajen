@@ -1,0 +1,69 @@
+#panel.cinematic {
+  width: min(94vw, 768px);
+  padding: clamp(12px, 2vw, 22px);
+}
+.relay-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #676297;
+}
+.relay-frame canvas {
+  width: 100%;
+  max-height: 38dvh;
+  object-fit: cover;
+}
+.relay-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(transparent 0 3px, #09032130 3px 4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .relay-frame.interference canvas {
+    animation: dropout 520ms steps(2);
+  }
+}
+@keyframes dropout {
+  12%,
+  47% {
+    transform: translateX(1.5%);
+  }
+  20%,
+  55% {
+    transform: translateX(-1%);
+    opacity: 0.6;
+  }
+}
+#panel.cinematic .broadcast {
+  min-height: 96px;
+  margin: 14px 0;
+}
+#panel.cinematic p {
+  margin: 5px 0 0;
+  line-height: 1.4;
+}
+#panel.cinematic .portrait {
+  flex: none;
+  width: clamp(58px, 13vw, 96px);
+}
+.relay-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.relay-controls .primary {
+  min-width: 9em;
+}
+@media (max-height: 480px) {
+  #panel.cinematic .broadcast {
+    min-height: 64px;
+    margin: 9px 0;
+  }
+  #panel.cinematic .portrait {
+    width: 64px;
+  }
+  .relay-frame canvas {
+    max-height: 34dvh;
+  }
+}

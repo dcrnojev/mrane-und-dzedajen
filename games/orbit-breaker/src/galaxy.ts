@@ -1,5 +1,5 @@
-import { clouds, craftFor, fragments, stars as nebula, surface, worlds } from "./art";
-import { factions, type Faction, type Star } from "./sector";
+import { clouds, cores, craftFor, fragments, stars as nebula, stationFrame, surface, worlds } from "./art";
+import { colony, factions, port, type Faction, type Star } from "./sector";
 
 type Context = CanvasRenderingContext2D;
 interface Point {
@@ -96,7 +96,32 @@ function ring(g: Context, radius: number, color: string, width: number) {
   g.stroke();
 }
 
-function planet(g: Context, s: Star, p: Point, r: number, focus: boolean) {
+function wreckage(g: Context, r: number) {
+  g.fillStyle = "#0a072ba3";
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fill();
+  const u = Math.max(1, r / 12);
+  g.save();
+  g.translate(-0.88 * r, -0.9 * r);
+  g.rotate(-0.55);
+  g.scale(u, u);
+  g.fillStyle = ink;
+  g.fillRect(-6, -3, 11, 6);
+  g.fillStyle = "#9296b5";
+  g.fillRect(-5, -2, 4, 4);
+  g.fillRect(1, -2, 3, 3);
+  g.fillStyle = "#ff617d";
+  g.fillRect(-1, -1, 2, 2);
+  g.fillStyle = "#7982a0";
+  g.fillRect(6, 2, 2, 1);
+  g.fillRect(-8, -4, 2, 2);
+  g.fillRect(-4, -6, 1, 1);
+  g.restore();
+}
+
+function planet(g: Context, stars: Star[], index: number, p: Point, r: number, focus: boolean) {
+  const s = stars[index]!;
   const color = tint(s),
     font = Math.max(10, Math.round(r * 0.58));
   g.save();
@@ -112,6 +137,11 @@ function planet(g: Context, s: Star, p: Point, r: number, focus: boolean) {
     }
     const pixel = r / radii[s.terrain]!;
     g.drawImage(worlds[s.terrain]!, -43 * pixel, -32 * pixel, 86 * pixel, 64 * pixel);
+    if (s.abandoned || s.owner === "hollow") wreckage(g, r);
+    else if (index === port) {
+      const size = Math.max(27, r * 1.8);
+      g.drawImage(stationFrame(3, 1, 6), -r - size / 2, -r * 0.8 - size / 2, size, size);
+    }
   } else {
     g.beginPath();
     g.arc(0, 0, r, 0, Math.PI * 2);
@@ -205,6 +235,90 @@ function twinkle(g: Context, w: number, h: number, t: number, points: Point[], r
   g.globalAlpha = 1;
 }
 
+function cargoTug() {
+  const g = surface(20, 8);
+  g.translate(13, 4);
+  g.fillStyle = cyan;
+  g.fillRect(-13, -1, 6, 2);
+  g.fillStyle = ink;
+  g.fillRect(-8, -3, 15, 6);
+  g.fillRect(-7, -4, 9, 8);
+  g.fillStyle = "#fff6cf";
+  g.fillRect(-10, -1, 3, 2);
+  g.fillRect(-7, -2, 14, 3);
+  g.fillStyle = "#798cb9";
+  g.fillRect(-7, 1, 13, 1);
+  g.fillRect(4, -1, 3, 1);
+  for (const dx of [-6, -2]) {
+    g.fillStyle = "#ffb854";
+    g.fillRect(dx, -3, 3, 6);
+    g.fillStyle = "#b45147";
+    g.fillRect(dx, 1, 3, 2);
+  }
+  return g.canvas;
+}
+
+let tug: HTMLCanvasElement | undefined;
+function shuttle(g: Context, x: number, y: number, size: number, heading: number, t: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(heading);
+  g.scale(size / 18, size / 18);
+  g.drawImage((tug ??= cargoTug()), -13, -4);
+  if (Math.sin(t * 5) > 0) {
+    g.fillStyle = "#ff6376";
+    g.fillRect(2, -3, 1, 1);
+  }
+  g.restore();
+}
+
+function kestrel(g: Context, w: number, h: number, t?: number) {
+  const x = Math.round(w / 2),
+    y = Math.round(h / 2),
+    r = Math.round(Math.min(w * 0.214, h * 0.28));
+  const u = r / 24,
+    tilt = -0.29,
+    major = 1.94 * r,
+    minor = 0.63 * r;
+  if (t === undefined) {
+    halo(g, x, y, r * 2.45, "#0872cea0");
+    halo(g, x - r * 0.78, y - r * 0.61, r * 1.4, "#6cfbffab");
+    halo(g, x, y, r * 1.18, "#55efffee");
+    g.beginPath();
+    g.ellipse(x, y, major, minor, tilt, 0, 2 * Math.PI);
+    g.setLineDash([3, 6]);
+    g.strokeStyle = "#80ceee9e";
+    g.stroke();
+    g.setLineDash([]);
+    g.drawImage(worlds[0]!, x - 43 * u, y - 32 * u, 86 * u, 64 * u);
+    g.textAlign = "center";
+    g.font = "bold " + Math.max(14, Math.round(r * 0.18)) + "px monospace";
+    g.fillStyle = "#d1fbff";
+    g.fillText("K E S T R E L", x, y + r * 1.51);
+    return;
+  }
+  twinkle(g, w, h, t, [{ x, y }], r * 0.42);
+  g.drawImage(clouds[Math.floor(t * 5) % clouds.length]!, x - r, y - r, 2 * r, 2 * r);
+  g.save();
+  g.translate(x, y);
+  g.rotate(tilt);
+  for (let i = 0; i < 4; i++) {
+    const phase = i * 1.51 + t * 0.22;
+    const dx = Math.cos(phase) * major,
+      dy = Math.sin(phase) * minor;
+    if (dy < 0 && dx * dx + dy * dy < r * r * 1.08) continue;
+    const heading = Math.atan2(minor * Math.cos(phase), -major * Math.sin(phase));
+    const size = Math.max(13, r * 0.18 + dy * 0.09);
+    shuttle(g, dx, dy, size, heading, t + i);
+  }
+  g.restore();
+  const sx = Math.round(x + r * (1.24 + 0.025 * Math.sin(t * 0.45))),
+    sy = Math.round(y - r * (0.83 + 0.03 * Math.cos(t * 0.45)));
+  const size = Math.round(r * 0.92);
+  g.drawImage(cores[0]!, sx - size / 2, sy - size / 2, size, size);
+  halo(g, sx, sy, size * (0.27 + 0.06 * Math.sin(t * 3)), "#ccffffbb");
+}
+
 function titleScene(g: Context, w: number, h: number, t?: number) {
   const portrait = w < h,
     r = portrait ? Math.min(h * 0.116, w * 0.211) : Math.min(h * 0.262, w * 0.142);
@@ -275,6 +389,7 @@ export class Galaxy {
   private width = 0;
   private height = 0;
   private radius = 0;
+  private training = false;
   private observer: ResizeObserver;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -320,6 +435,8 @@ export class Galaxy {
     this.points = stars.map((s) => ({ x: Math.round((w * s.x) / 100), y: Math.round((h * s.y) / 100) }));
     g.drawImage(nebula, 0, 0, w, h);
     if (!stars.length) return titleScene(g, w, h);
+    this.training = stars.every((s, i) => s.known === (i === colony));
+    if (this.training) return kestrel(g, w, h);
     stars.forEach((s, i) => territory(g, this.points[i]!, this.points, w, h, s));
     stars.forEach((s, i) => {
       for (const j of s.links) {
@@ -336,7 +453,7 @@ export class Galaxy {
         route(g, this.points[source]!, this.points[i]!, "#f8ff95", Math.max(2, r * 0.16), warp);
       }
     }
-    stars.forEach((s, i) => planet(g, s, this.points[i]!, r, i === selected));
+    stars.forEach((_, i) => planet(g, stars, i, this.points[i]!, r, i === selected));
   }
 
   draw(stars: Star[], selected: number, source: number | null, time: number, destinations?: number[]) {
@@ -344,7 +461,9 @@ export class Galaxy {
     if (!w || !h) return;
     if (this.key && time >= this.lastFrame && time - this.lastFrame < 1 / 24) return;
     const targets = destinations ?? (source === null ? [] : stars[source]!.links);
-    const key = [selected, source, targets.join(","), ...stars.map((s) => [s.owner, s.fleet, s.known, s.fort].join("/"))].join("|");
+    const key = [selected, source, targets.join(","), ...stars.map((s) => [s.owner, s.fleet, s.known, s.fort, s.abandoned].join("/"))].join(
+      "|",
+    );
     if (key !== this.key) {
       this.key = key;
       this.paint(stars, selected, source, targets);
@@ -356,12 +475,13 @@ export class Galaxy {
       titleScene(g, w, h, time);
       return;
     }
+    if (this.training) return kestrel(g, w, h, time);
     twinkle(g, w, h, time, this.points, r);
     const pulse = Math.round(1.4 * Math.sin(time * 4));
     for (const [i, s] of stars.entries()) {
       if (!s.known) continue;
       const p = this.points[i]!;
-      if (s.terrain === 0) {
+      if (s.terrain === 0 && !s.abandoned && s.owner !== "hollow") {
         g.drawImage(clouds[Math.floor(time * 5) % clouds.length]!, p.x - r, p.y - r, r * 2, r * 2);
       }
       if (i === selected || targets.includes(i) || i === source) {
@@ -372,9 +492,21 @@ export class Galaxy {
     this.paths = this.paths.filter((transit) => {
       transit.start ??= time;
       const progress = (time - transit.start) / 1.35;
-      if (progress >= 1) return false;
       const a = this.points[transit.from]!,
         b = this.points[transit.to]!;
+      if (progress >= 1) {
+        if (progress >= 1.8 || transit.faction !== "terran" || stars[transit.to]!.owner !== "terran") return false;
+        const arrival = (progress - 1) / 0.8;
+        g.save();
+        g.translate(b.x, b.y);
+        g.globalAlpha = 1 - arrival;
+        ring(g, r * (1 + arrival * 1.6), cyan, 2);
+        for (const side of [-1, 1]) {
+          ship(g, 0, "terran", Math.max(14, r * 0.84), r * side * arrival * 1.55, -arrival * r * 2, -Math.PI / 2 + side * 0.65, time);
+        }
+        g.restore();
+        return true;
+      }
       const angle = Math.atan2(b.y - a.y, b.x - a.x);
       const x = a.x + (b.x - a.x) * progress,
         y = a.y + (b.y - a.y) * progress;

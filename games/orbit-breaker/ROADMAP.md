@@ -2,18 +2,25 @@
 
 ## The Noctis Signal
 
-The campaign starts with three Terran systems and the defense of Kestrel. Two movement orders refresh each turn.
-Supplies pay for fleets, refineries, labs, bastions and diplomacy. Research unlocks permanent technology.
-Battle credits reset to 240 at deployment. Skirmish offers all four factions on either side with the full fleet available.
+Start a new campaign at Kestrel. Open **Comms** to read radio transcripts, play recordings or respond to messages in any order.
+The flight log and manual checkpoint are in the command menu. The game also autosaves on the sector map and at battle resolution.
+The original campaign slots stay intact. Their territory and fleet progress carry into the new slots, with the old story choices retired.
 
-- Start with fighters and two controlled sites. Frigates arrive after Kestrel even if the colony falls.
-  After that, each victory grants one promotion. Claiming empty systems never skips a ship tier.
-- Move ships past neutral sites to secure them for the rest of the battle. The hostile moon also requires its fort to fall.
-  Gold sites grant +3 damage per station level. Every site still costs credits to build.
-- The Hollow arrives on turn six. Take Noctis, eliminate the Hollow and hold seven systems to win.
-  Losing the last Union system ends the campaign.
-- Autosaves and one manual checkpoint live in this browser. Reloading a battle returns to its deployment briefing.
-  The command menu on the map includes saving, audio and campaign instructions.
+- **Prologue.** One planet, one station site and fighters. Build the station, queue two fighter groups and start the drone drill.
+  Leaving the drill or losing it keeps Kestrel safe.
+- **Border disputes.** Send a patrol to Opal. The first live victory unlocks frigates, research and diplomacy.
+  Each further victory earns one promotion. Claiming an empty system never skips a ship tier.
+- **Frontier war.** Spend two movement orders each turn. Supplies buy fleets, refineries, labs, bastions and aid.
+  Tap a resource in the header to see how to use it. Reach five known systems with allies and win a second battle
+  or secure a pact. The signal can arrive at the end of turn four or later.
+- **The signal.** Noctis falls and Echo evacuates. Experimental research opens. Use the first turn before the Hollow
+  advance to plan a response. Rook and Iri can send reinforcements based on your earlier choices.
+- **Old enemies.** Destroy the carrier at Noctis, eliminate the Hollow and hold seven systems including allies.
+  Losing the last Union world ends the campaign.
+
+Battle credits reset to 240 at deployment. Advance past neutral sites to secure them for the rest of the battle.
+The hostile moon also requires its fort to fall. Gold sites grant +3 damage per station level.
+Skirmish offers all four factions on either side with the full fleet available.
 
 ## Where to tune the game
 
@@ -42,8 +49,10 @@ node --test games/orbit-breaker/tests/*.test.mjs
 
 ### Levels and campaign
 
+- [ ] **Try a mobile command ship for invasions.** Launch the commander’s fighters from a mothership when attacking without a station. Keep the station for home defense. Test how an invading fleet secures its first construction site.
+
 - [ ] **Add different battle layouts.** Move route points, core positions and sites into level data. Replace the fixed
-      `sites[5]` reference in `src/battle.ts`. Replay the opening siege to check parity.
+      `sites[5]` reference in `src/battle.ts`. Replay the opening drill to check parity.
 - [ ] **Try a convoy mission.** Escort a mining convoy through an asteroid belt. Give the mission its own sky and objective.
 - [ ] **Try a branching route.** Offer a short path past a hostile station and a longer detour. Preview the route
       before launch. Test targeting at the split and spacing where the fleets merge.

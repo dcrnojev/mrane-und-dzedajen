@@ -1,5 +1,5 @@
-import { record, settle, type Campaign, type Chapter } from "./campaign";
-import type { Faction } from "./sector";
+import { record, settle, territory, type Campaign, type Chapter } from "./campaign";
+import type { Voice } from "./portraits";
 
 interface Choice {
   label: string;
@@ -7,141 +7,211 @@ interface Choice {
   apply: (c: Campaign) => void;
 }
 interface Transmission {
-  voice: Faction;
   heading: string;
-  line: string;
-  choices: Choice[];
+  lines: [Voice, string][];
+  choices?: Choice[];
 }
+
+const victoryPass = "Kestrel Control, permission to make a completely unnecessary victory pass?";
 
 export const chapters: Record<Chapter, Transmission> = {
   distress: {
-    voice: "terran",
-    heading: "A bad day for ore",
-    line: "Kestrel just filed a claim for a missing moon. Now the miners say it’s moving under its own power. Scrapborn engines, closing fast. We have time for one launch before they hit.",
-    choices: [
-      { label: "Launch the rescue tug", effect: "+1 clan trust · Survivors aboard", apply: (c) => c.relations.scrap++ },
-      { label: "Launch a probe", effect: "+3 research · Scan their wake", apply: (c) => (c.science += 3) },
+    heading: "Another quiet morning",
+    lines: [
+      [
+        "terran",
+        "Morning, Commander. Welcome to Kestrel. Two million people, seventeen thousand miners and exactly one decent restaurant.",
+      ],
+      ["terran", "I’m Mara Vale. Let’s get your flight certification out of the way before someone gives us actual work."],
+      ["finn", "Finn here, leading the training flight. If a drone shoots me down, tell the restaurant I died owing them nothing."],
+    ],
+  },
+  patrol: {
+    heading: "Flight certification",
+    lines: [
+      ["finn", victoryPass],
+      ["terran", "Denied."],
+      ["finn", "Already committed, ma’am."],
+      ["terran", "You just rattled every window in the canteen. Congratulations, Commander. He’s yours now."],
+    ],
+  },
+  concession: {
+    heading: "Mineral rights",
+    lines: [
+      ["scrap", "Terran patrol, this is Rook of the Scrapborn Clans. Get your drills off our asteroid."],
+      ["terran", "The treaty awards mining rights to whoever established operations first."],
+      ["scrap", "Yes. We did. Eighty years ago. You’re standing on them."],
+      ["finn", "Captain? There’s a plaque under our landing gear."],
     ],
   },
   salvagers: {
-    voice: "scrap",
-    heading: "A very crowded lifeboat",
-    line: "That moon had twelve thousand people inside. And a bakery. We didn’t come for your ore, Captain. Something ate the light behind us. Give my people a berth and I’ll give you its heading.",
+    heading: "Open channel",
+    lines: [
+      ["scrap", "Tell your pilot I saw him cut his engines and drift under my guns. He gets away with that once."],
+      ["finn", "He knows this channel is open, right?"],
+      ["scrap", "I do. Next time bring your own asteroid."],
+    ],
+  },
+  frontier: {
+    heading: "The overdue freighter",
+    lines: [
+      [
+        "scrap",
+        "Enjoy the victory, Commander. While you’re counting prizes, did you pick up a little orange freighter? Sundog. Bent antenna.",
+      ],
+      ["terran", "She’s a civilian hauler. We let her through yesterday."],
+      ["scrap", "My sister flies her. She calls me every morning to complain about the price of fuel."],
+      ["scrap", "I’d appreciate the call."],
+    ],
+  },
+  port: {
+    heading: "A berth at Port 9",
+    lines: [
+      ["port", "Nia, Freeports dispatch. Our repair crew got evicted to make room for a third customs office. Got work for them?"],
+      ["port", "They can teach your engineers to rebuild a drive at speed, or get our freight line running for you."],
+    ],
     choices: [
-      {
-        label: "Open the docks",
-        effect: "+2 clan trust · Reveal Echo",
-        apply: (c) => {
-          c.relations.scrap = Math.min(2, c.relations.scrap + 2);
-          c.stars[10]!.known = true;
-        },
-      },
-      {
-        label: "Seize the cargo",
-        effect: "+6 supplies · Clans hostile",
-        apply: (c) => {
-          c.supplies += 6;
-          c.relations.scrap = -2;
-        },
-      },
+      { label: "Hire the mechanics", effect: "+3 research for upgrades", apply: (c) => (c.science += 3) },
+      { label: "Sign a freight contract", effect: "+5 supplies for fleets and buildings", apply: (c) => (c.supplies += 5) },
     ],
   },
   choir: {
-    voice: "veyra",
-    heading: "The thirteenth voice",
-    line: "Each sun in this sector sings a note. Last night we heard a thirteenth. It sang back in the voice of a dead pilot. Will you share your frequencies?",
+    heading: "A gap in the choir",
+    lines: [
+      ["veyra", "I am Iri. Our listening post missed the evening roll call. When we called again, every voice answered at once."],
+      ["veyra", "Even those we buried last winter. Will you let us listen through your array?"],
+    ],
     choices: [
       {
-        label: "Link the arrays",
-        effect: "Veyra trust secured · +2 research",
+        label: "Share the array",
+        effect: "+2 research · Iri offers fleet support",
         apply: (c) => {
-          c.relations.veyra = 2;
           c.science += 2;
+          c.relations.veyra = 2;
         },
       },
-      {
-        label: "Jam the signal",
-        effect: "+2 fleets at your first base · Veyra hostile",
-        apply: (c) => {
-          c.relations.veyra = -2;
-          const s = c.stars.find((s) => s.owner === "terran")!;
-          s.fleet = Math.min(5, s.fleet + 2);
-        },
-      },
+      { label: "Study the recordings alone", effect: "+4 research for upgrades", apply: (c) => (c.science += 4) },
+    ],
+  },
+  echo: {
+    heading: "Two on the scope",
+    lines: [
+      ["finn", "Control, I’ve got a contact out past Echo. Same speed, same heading. Even my transponder code."],
+      ["terran", "Radar reflection. Try a turn."],
+      ["finn", "I did. It turned first."],
     ],
   },
   silence: {
-    voice: "hollow",
-    heading: "Noctis has gone silent",
-    line: "WE REMEMBER YOUR SHAPE. WE REMEMBER YOUR HUNGER. LEAVE THE DOOR OPEN. WE ARE ALMOST HOME.",
+    heading: "The Noctis signal",
+    lines: [
+      ["scrap", "Commander. I need you to listen very carefully. Did you attack our colony at Noctis?"],
+      ["terran", "No. All our ships are accounted for."],
+      ["scrap", "Then we have a problem. The whole colony went dark. My crews abandoned Echo."],
+      ["terran", "Wait. Someone’s transmitting from Noctis."],
+      ["hollow", victoryPass],
+      ["terran", "Commander… Finn is sitting right here."],
+    ],
+  },
+  alliance: {
+    heading: "On the same frequency",
+    lines: [
+      ["scrap", "I’ve spent half this war learning to shoot down your fighters. I’d like to spend the rest keeping them alive."],
+      ["scrap", "Give me a channel on your bridge. Or take the crates on my deck and we’ll fight separately."],
+    ],
     choices: [
       {
-        label: "Trace the transmission",
-        effect: "Reveal the sector · +3 research",
+        label: "Give Rook a channel",
+        effect: "Rook offers fleet support · Ceasefire with surviving clans after current orders",
         apply: (c) => {
-          for (const s of c.stars) s.known = true;
-          c.science += 3;
+          c.relations.scrap = 2;
+          c.treaty.scrap = territory(c, "scrap").length > 0;
         },
       },
-      {
-        label: "Raise the perimeter",
-        effect: "Bastions at all Union worlds",
-        apply: (c) => {
-          for (const s of c.stars) if (s.owner === "terran") s.fort = true;
-        },
-      },
+      { label: "Take the crates", effect: "+6 supplies · Existing agreements stay in place", apply: (c) => (c.supplies += 6) },
     ],
   },
   return: {
-    voice: "terran",
-    heading: "A knock from inside",
-    line: "A distress beacon is still transmitting from the belly of that carrier. Someone in there keeps tapping out the first six bars of the Union anthem. Our anthem has five.",
+    heading: "What the Hollow keep",
+    lines: [
+      [
+        "veyra",
+        "We call them the Hollow. They take a ship apart and keep its memories. Each time you fight them, the next hull grows stronger.",
+      ],
+      [
+        "terran",
+        "Two convoys made it out. Engineers with the carrier scans, and grain ships packed with families. Our tugs can bring one in fast.",
+      ],
+    ],
     choices: [
-      { label: "Decode the sixth bar", effect: "+5 research · Seek survivors", apply: (c) => (c.science += 5) },
-      { label: "Arm the fleet", effect: "+8 supplies · Prepare a blockade", apply: (c) => (c.supplies += 8) },
+      { label: "Berth the engineers first", effect: "+5 research from the scans", apply: (c) => (c.science += 5) },
+      { label: "Escort the grain ships first", effect: "+8 supplies from the convoy", apply: (c) => (c.supplies += 8) },
+    ],
+  },
+  rescue: {
+    heading: "Close formation",
+    lines: [
+      ["finn", "I saw that silhouette on my tail and nearly fired. Then they took a hit for me."],
+      ["terran", "You can thank them yourself. The channel’s open."],
+      ["finn", "Right. Um. If you ever make it to Kestrel, dinner’s on me."],
     ],
   },
   heart: {
-    voice: "terran",
-    heading: "The light comes back",
-    line: "The carrier cracked open like a seed. Inside it, whole streets under glass. For a moment I could see people at their windows. The signal has stopped.",
-    choices: [
-      { label: "Bring them home", effect: "+4 supplies · Start the evacuation", apply: (c) => (c.supplies += 4) },
-      { label: "Preserve the archive", effect: "+5 research · Keep the recordings", apply: (c) => (c.science += 5) },
+    heading: "Clear for approach",
+    lines: [
+      ["terran", "The carrier broke apart over Noctis. Finn, tell me you see that orange ship coming out of the wreckage."],
+      ["finn", "Bent antenna. Sundog. Her captain wants a tow."],
+      ["terran", "Are we sure it’s her?"],
+      ["finn", "She’s asking what we charge for fuel."],
     ],
   },
 };
-export function answer(c: Campaign, index: number) {
-  const event = c.events[0];
-  if (!event || c.result) return false;
-  const choice = chapters[event].choices[index];
+
+export function answer(c: Campaign, chapter: Chapter, index: number) {
+  const pending = c.events.indexOf(chapter);
+  if (pending < 0 || c.result || c.answered[chapter] !== undefined || !Number.isInteger(index)) return false;
+  const choice = chapters[chapter].choices?.[index];
   if (!choice) return false;
   choice.apply(c);
-  c.answered[event] = index;
-  c.events.shift();
+  c.answered[chapter] = index;
+  c.events.splice(pending, 1);
   settle(c);
-  record(c, chapters[event].heading + " · " + choice.label);
+  record(c, chapters[chapter].heading + " · " + choice.label);
   return true;
 }
+
+export function rookHail(c: Campaign) {
+  const clash = c.lastClash;
+  if (!clash) return "I brought the deed this time. Did you bring a pen?";
+  const place = c.stars[clash.system]!.name;
+  if (!clash.won) return "Did the Union really send you back after " + place + "? I wish my bosses were that forgiving.";
+  if (c.encounter?.defending && c.encounter.to === clash.system)
+    return "You left my mining crews on " + place + ". I’m here to pick them up.";
+  switch (clash.lead) {
+    case "Fighters":
+      return "Fighters first again? My gunners still see those little blue lights from " + place + " when they close their eyes.";
+    case "Frigate":
+      return "A frigate up front, just like " + place + "? I’ve had a week to think about that one.";
+    case "Dreadnought":
+      return "That dreadnought you sent first at " + place + " has a parking ticket. I’m here to collect.";
+    default:
+      return "Enjoy your victory at " + place + ". You’re paying for the next one.";
+  }
+}
+
 export function ending(c: Campaign) {
   if (c.result === "Defeat")
-    return "Your last relay goes dark. A mining tug slips past the blockade carrying the Union archives. Somewhere beyond this chart, a pilot starts drawing a new map.";
-  const rescue = c.answered.distress === 0 && c.answered.salvagers === 0 && c.answered.heart === 0;
-  const ally = c.treaty.veyra
-    ? c.answered.return === 0
-      ? "Iri teaches the Veyra choir the sixth bar."
-      : "Iri names a new constellation after the Kestrel miners."
-    : c.treaty.scrap
-      ? "Rook opens a bakery on the bridge of his flagship."
+    return "The last Union relay goes dark. A mining tug slips through the blockade. Mara counts the escape pods twice. On the third count, Finn answers.";
+
+  const homecoming =
+    c.answered.port === 0
+      ? "Nia’s mechanics straighten the Sundog’s antenna. By morning, her captain is calling Rook to complain about fuel prices."
+      : c.answered.port === 1
+        ? "Nia gives the Sundog the first freight run out of Noctis. Her captain calls Rook to complain about the pay."
+        : "The first civilian ship out of Noctis is the Sundog. Rook gets his morning call.";
+  const peace = c.treaty.scrap
+    ? "Rook sends a peace delegation and a bill for eighty years of mining rights."
+    : c.treaty.veyra
+      ? "At roll call, Iri leaves a moment of silence for the voices that belong to the dead."
       : "For the first time in years, the trade lanes are quiet.";
-  const signal =
-    c.answered.heart === 0
-      ? "A thousand voices answer the rescue call."
-      : "One recording survives, a lullaby from the far side of the rift.";
-  return (
-    (rescue ? "The tug you launched at Kestrel leads the survivors home. " : "The last lights of Noctis flicker back on. ") +
-    signal +
-    " " +
-    ally
-  );
+  return homecoming + " " + peace + " Finn requests one last victory pass over Kestrel. This time Mara says yes.";
 }

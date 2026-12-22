@@ -287,18 +287,59 @@ main {
   border-color: #61618c;
   font-size: 0.88em;
 }
-#reinforcements {
-  flex: 0.8;
+#guidance,
+#debrief div {
+  flex: 1;
   font:
-    bold clamp(11px, 1.25vw, 18px) Consolas,
+    bold clamp(12px, 1.2vw, 18px) Consolas,
     monospace;
-  color: var(--dim);
-  text-align: center;
+  line-height: 1.28;
 }
-#reinforcements b {
+#guidance b,
+#debrief b {
   display: block;
   color: var(--cyan);
-  margin-top: 4px;
+  margin-bottom: 4px;
+}
+#guidance {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+}
+#radio-face {
+  grid-row: span 2;
+  align-self: center;
+  width: clamp(42px, 5vw, 72px);
+  border: 1px solid var(--stroke);
+}
+#debrief b {
+  font-size: 1.35em;
+  color: var(--gold);
+}
+#return,
+#retry {
+  min-height: 46px;
+  font-size: clamp(13px, 1.2vw, 19px);
+  padding: 8px 14px;
+}
+#retry {
+  color: var(--cyan);
+}
+#orders:has(#guidance:not([hidden])) #fleet {
+  flex: 0 1 clamp(92px, 24vw, 340px);
+}
+#go:disabled,
+.ship:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#orders .guide-step {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.guide-step .badge {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px #ffaa2280;
 }
 #fleet:has(.ship[hidden]) .ship canvas {
   max-width: 90px;
@@ -417,6 +458,7 @@ footer {
   opacity: 0.55;
 }
 #go,
+#return,
 .actions #close {
   background: var(--mint);
   color: #082738;
@@ -593,6 +635,25 @@ button:active {
   }
 }
 @media (max-width: 635px) {
+  #debrief button {
+    max-width: 25vw;
+    padding: 6px;
+  }
+  #guidance {
+    font-size: 11px;
+    column-gap: 6px;
+  }
+  #guidance b {
+    align-self: center;
+    margin: 0;
+  }
+  #radio-face {
+    grid-row: auto;
+    width: 24px;
+  }
+  #line {
+    grid-column: span 2;
+  }
   h1 {
     display: none;
   }

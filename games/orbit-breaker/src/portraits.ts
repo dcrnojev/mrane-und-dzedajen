@@ -1,12 +1,99 @@
 import { factions, type Faction } from "./sector";
 
+export type Voice = Faction | "finn" | "port";
+export const voices = {
+  ...factions,
+  finn: { speaker: "Finn", color: "#9bcaff" },
+  port: { speaker: "Dockmaster Nia", color: "#78ffd0" },
+};
+
 interface Commander {
   colors: string;
   sprite: string;
 }
 
 // 0–5 uniform, 6–9 crest, a–d face, e–g trim. The eyes and voice use a second palette for their animated frames.
-const commanders: Record<Faction, Commander> = {
+const commanders: Record<Voice, Commander> = {
+  finn: {
+    colors: "0b1026 1d2750 365087 627ca2 b3cdea f5fcff 572145 963c34 ed6436 ffc058 713342 b75c4d e89066 ffd3a1 0262c2 35ceff e9ffff",
+    sprite: `
+.............0000000000
+..........0005555985555000
+........00555555998855554400
+.......0555555599888855554430
+......055555559985588855554430
+.....0555444499844558884444330
+.....0544322222222222222233330
+....0443200ggffffffffffeee02330
+....04220gffffeeeeeeeeeeeee0210
+....0320gffee222211111111111010
+....030fee211000000000000000010
+....030e11006677777666abbb60010
+...00001006667766abbccccddba000
+..04443006ab66abcccdddddcccb030
+..0532200abccaaaabccdddbaaa0030
+..042ee20abbbbb00bcdddc00bb0010
+..032gf20abccwwipccdcdcwipcb020
+..032fe20abcdccccdddcdcddccb020
+..0322200bbccdccdddcbbcccbb010
+...02230abbccccdddddddddccb010
+....00010abccca00000000acb0020
+.....0100aabcccaddddddbcb0010
+.....010020abcccmmmmcccb00010
+.....0100020abbbcccccbb0100
+.....00230000aaaaabbaa00110
+....054320000000000000122230
+...05443210122221112222234450
+..0998433210012efffe2102334980
+.099988433210002222200233498880
+099888884433210000000233488888700
+9888777888433210ff0123348887777870
+8870007778822110ff01122887770007870
+870343077781111000011118877043077870
+870252078781110344301118787052077870
+770343078781110122101118787043077770
+770000077771111000011117777000077770`,
+  },
+  port: {
+    colors: "081229 182344 253563 42557b 90b3d3 c3edf9 0b3b51 116779 23aa99 79fdbb 411d35 763448 a9554b dd855d b35033 f89e37 fffeac",
+    sprite: `
+........00000..00000000
+......00888880098888887000
+....00889777889777667788880
+...08987776677766666777877800
+...087776600000000000667678870
+..0876600efggfff0efggff00678770
+..07660efggfffef0fggfffef006770
+.07760efffffeeef0fffeeeeee064760
+.086600feeeeee0000eeeeeee006670
+.0766770000006688760000008776700
+.0677888888888877766778888766050
+..0677778766666abbb6667777760350
+..0066666abbccdddddcbb6666604220
+...010abbbcccdddddccccbba00034420
+...00a00000bcdddba0000bba02245630
+...0abbbbbbccddccbbbbbbba01466730
+...0ab0piwwcbdcc0piww0cba01789720
+...0abbccccbcddcbccccccba01788720
+...0bcccccbadcdcbccccccba0127720
+...0bccccaabbbcccccccbcba003320
+....0bcccccccdccccccbbba0f00000
+....0abbb0000000bcccbba0g0f0
+.....0abcbmmmmmbcccbaa0f00f0
+......0abccccccccbbaa00fgf0
+......00aabbbbbbaaba0..000..000
+.....0850aaaabaabbbba0000008580
+.....08400aaaaabbbbaa044445870
+....0874300aabbbbaaa02233487000
+...087643210aaaaaa01223347805540
+..0876632211000001222334780554330
+.087660000212333222334780054333220
+087660gfgf0222222233477004433322110
+876660eeee0111111134770222222221110
+766600000011111113477011077770111110
+666023332101111134770111089980111110
+660244433210111347701111000000111110`,
+  },
   terran: {
     colors: "090f23 161e40 253c6b 3f6bab 78cfe2 ecffff 36436b 6578a0 accbe3 f3fcff 572d44 995258 d68464 ffc994 be6e2b f7ba49 fff7ac",
     sprite: `
@@ -171,16 +258,16 @@ const commanders: Record<Faction, Commander> = {
 
 const frames = new WeakMap<HTMLCanvasElement, string>();
 
-export function portrait(canvas: HTMLCanvasElement, faction: Faction, time: number) {
+export function portrait(canvas: HTMLCanvasElement, voice: Voice, time: number) {
   const blink = (time + 1.4) % 4.7 < 0.18;
   const speak = time % 4 < 2.7 && Math.sin(time * 17) + Math.cos(time * 3) > 0.55;
-  const frame = faction + Number(blink) + Number(speak);
+  const frame = voice + Number(blink) + Number(speak);
   if (frames.get(canvas) === frame) return;
   frames.set(canvas, frame);
 
   if (canvas.width !== 36 || canvas.height !== 36) canvas.width = canvas.height = 36;
   const g = canvas.getContext("2d")!;
-  const color = factions[faction].color;
+  const color = voices[voice].color;
   const gradient = g.createLinearGradient(0, 0, 0, 36);
   gradient.addColorStop(0, "#0a1028");
   gradient.addColorStop(1, color);
@@ -189,13 +276,13 @@ export function portrait(canvas: HTMLCanvasElement, faction: Faction, time: numb
   g.fillStyle = "#0a102855";
   for (let y = 0; y < 36; y += 2) g.fillRect(0, y, 36, 1);
 
-  const { colors, sprite } = commanders[faction];
+  const { colors, sprite } = commanders[voice];
   const palette = colors.split(" ").map((hex) => "#" + hex);
   const ink: Record<string, string> = {
     w: blink ? palette[1]! : "#fffbd5",
     p: palette[0]!,
     i: blink ? palette[1]! : color,
-    m: speak ? palette[0]! : palette[faction === "hollow" ? 3 : 11]!,
+    m: speak ? palette[0]! : palette[voice === "hollow" ? 3 : 11]!,
   };
   sprite
     .trim()

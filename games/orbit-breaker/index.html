@@ -63,7 +63,7 @@
             <span></span>
           </div>
           <div class="base" id="away">
-            <b>ENEMY CORE</b>
+            <b id="target-name">ENEMY CORE</b>
             <div><i></i></div>
             <span></span>
           </div>
@@ -72,11 +72,20 @@
         <div id="toast" role="status"></div>
       </main>
       <footer>
-        <div class="dock">
+        <div class="dock" id="orders">
           <div class="fleet-label"><b>FLEET</b><span id="order">Click to queue</span></div>
           <div id="fleet"></div>
-          <div id="reinforcements" hidden>Next deployment<b>Frigates</b></div>
+          <div id="guidance" role="status" hidden>
+            <canvas id="radio-face" width="36" height="36"></canvas>
+            <b id="speaker"></b>
+            <span id="line"></span>
+          </div>
           <button id="go"></button>
+        </div>
+        <div class="dock" id="debrief" hidden>
+          <div role="status"><b id="outcome"></b><span id="reward"></span></div>
+          <button id="retry">Retry drill</button>
+          <button id="return">Return to sector</button>
         </div>
       </footer>
       <dialog id="battle-menu">

@@ -1,5 +1,4 @@
-import { portrait } from "./portraits";
-import { factions, type Faction } from "./sector";
+import { portrait, voices, type Voice } from "./portraits";
 
 export const el = (id: string) => document.getElementById(id)!;
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", style = "") {
@@ -19,18 +18,18 @@ export function choice(label: string, detail: string, action: () => void, style 
   btn.append(element("b", label), element("small", detail));
   return btn;
 }
-export function face(f: Faction) {
+export function face(f: Voice) {
   const canvas = element("canvas", "", "portrait");
   canvas.dataset.voice = f;
-  canvas.style.borderColor = factions[f].color;
+  canvas.style.borderColor = voices[f].color;
   portrait(canvas, f, 0);
   return canvas;
 }
-export function messageBox(f: Faction, body: string, name = factions[f].speaker) {
+export function messageBox(f: Voice, body: string, name = voices[f].speaker) {
   const grid = element("div", "", "broadcast");
   const content = element("div");
   const label = element("b", name);
-  label.style.color = factions[f].color;
+  label.style.color = voices[f].color;
   content.append(label, element("p", body));
   grid.append(face(f), content);
   return grid;

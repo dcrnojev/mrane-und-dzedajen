@@ -138,25 +138,71 @@ test("the brood carrier hatches a single escort at half hull, after the strike l
 });
 
 test("the strongest Hollow siege deploys one carrier and a researched fleet can break through", () => {
-  const boss = { ...duel, enemy: "hollow", strength: 5, boss: true, terrain: 3, rank: 5, stage: 3 };
+  const boss = { ...duel, enemy: "hollow", strength: 5, boss: true, terrain: 3, rank: 6, stage: 3, adaptation: 3 };
   const idle = new Battle(boss);
   advance(idle, 22);
   assert.equal(idle.ships.filter((s) => s.boss).length, 1);
   advance(idle, 60);
   assert.equal(idle.result, "Defeat");
   assert.equal(siege(new Battle({ ...boss, tech: ["plasma", "armor", "mining"] }), [dreadnought]), "Victory");
+  assert.equal(siege(new Battle({ ...boss, rank: 4, ally: "scrap", tech: ["mining"] }), [dreadnought]), "Victory");
+});
+
+test("the drill has one station, no fort, and the two guided orders suffice without extra input", () => {
+  const b = new Battle({ ...duel, rank: 0, stage: 0, terrain: 0, strength: 1 });
+  assert.equal(b.fort.hp, 0);
+  assert.equal(b.buy(fighters), false);
+  assert.ok(b.stations.slice(1).every((s) => !b.controls(s) && !b.build(s)));
+  assert.ok(b.build(b.stations[0]));
+  assert.ok(!b.build(b.stations[0]));
+  assert.ok(!b.buy(frigate) && !b.buy(dreadnought));
+  assert.ok(b.buy(fighters) && b.buy(fighters));
+  assert.equal(b.pending, 2);
+  advance(b, 28);
+  assert.equal(b.result, "Victory");
+});
+
+test("allies warp in once during combat and fight in their own ships", () => {
+  for (const ally of ["scrap", "veyra"]) {
+    const b = new Battle({ ...duel, enemy: "hollow", stage: 2, rank: 4, ally });
+    advance(b, 11);
+    assert.ok(!b.ships.some((s) => s.side === 1));
+    advance(b, 2);
+    const relief = b.ships.filter((s) => s.side === 1);
+    assert.ok(relief.every((s) => s.ally === ally));
+    if (ally === "scrap") {
+      assert.equal(relief.length, 1);
+      assert.equal(relief[0].hull, dreadnought);
+      assert.ok(relief[0].maxHp > dreadnought.hp);
+    } else {
+      assert.equal(relief.length, 2);
+      assert.ok(relief.every((s) => s.hull === frigate && s.link));
+    }
+    b.ships = [];
+    advance(b, 20);
+    assert.ok(!b.ships.some((s) => s.side === 1));
+  }
+});
+
+test("the Hollow adapt between battles without toughening cores or other factions", () => {
+  for (const enemy of ["hollow", "scrap"]) {
+    const b = new Battle({ ...duel, enemy, adaptation: 3 });
+    advance(b, 1);
+    assert.equal(b.ships[0].maxHp, enemy === "hollow" ? 26 : 23);
+    assert.equal(b.away.hp, 500);
+  }
 });
 
 test("promotions gate orders, upgrades, site access and veteran ships independently of credits", () => {
-  const patrol = new Battle({ ...duel, rank: 0, stage: 0 });
+  const patrol = new Battle({ ...duel, rank: 1, stage: 1 });
   assert.ok(!patrol.buy(frigate) && !patrol.buy(dreadnought));
   assert.ok(patrol.build(patrol.stations[2]));
   assert.ok(!patrol.build(patrol.stations[2]));
   assert.equal(patrol.credits, 180);
   assert.ok(patrol.buy(fighters));
-  const escort = new Battle({ ...duel, rank: 1, stage: 1 });
+  const escort = new Battle({ ...duel, rank: 2, stage: 1 });
   assert.ok(escort.buy(frigate) && !escort.buy(dreadnought));
-  const veterans = new Battle({ ...duel, rank: 2, stage: 2 });
+  const veterans = new Battle({ ...duel, rank: 3, stage: 2 });
   assert.ok(veterans.build(veterans.stations[2]) && veterans.build(veterans.stations[2]));
   assert.deepEqual(
     veterans.stations.map((s) => veterans.levelLimit(s)),
@@ -165,19 +211,19 @@ test("promotions gate orders, upgrades, site access and veteran ships independen
   assert.ok(veterans.buy(fighters));
   veterans.tick(1 / 60);
   assert.equal(veterans.ships[0].maxHp, 29);
-  const siege = new Battle({ ...duel, rank: 3, stage: 2 });
+  const siege = new Battle({ ...duel, rank: 4, stage: 2 });
   assert.ok(siege.buy(dreadnought));
   assert.deepEqual(
     siege.stations.map((s) => siege.levelLimit(s)),
     [2, 2, 2, 2, 0, 0],
   );
-  const vanguard = new Battle({ ...duel, rank: 4, stage: 3 });
+  const vanguard = new Battle({ ...duel, rank: 5, stage: 3 });
   assert.deepEqual(
     fleet.map((h) => vanguard.upgraded(h)),
     [true, true, false],
   );
   assert.ok(vanguard.stations.every((s) => vanguard.levelLimit(s) === 2));
-  const flagship = new Battle({ ...duel, rank: 5, stage: 3 });
+  const flagship = new Battle({ ...duel, rank: 6, stage: 3 });
   assert.ok(fleet.every((h) => flagship.upgraded(h)));
   const classic = new Battle();
   assert.ok(fleet.every((h) => classic.canLaunch(h) && !classic.upgraded(h)));
@@ -210,9 +256,9 @@ test("forward sites need a friendly advance and the hostile moon also requires i
   assert.ok(!b.controls(b.stations[5]));
 });
 
-test("the first defense is winnable from either station with modestly spaced fighter orders", () => {
+test("the first patrol is winnable from either station with modestly spaced fighter orders", () => {
   for (const site of [0, 2]) {
-    const b = new Battle({ ...duel, rank: 0, stage: 0, terrain: 2, enemy: "scrap", strength: 1, defense: 3 });
+    const b = new Battle({ ...duel, rank: 1, stage: 1, terrain: 2, enemy: "scrap", strength: 1, defense: 3 });
     assert.ok(b.build(b.stations[site]));
     for (let i = 0; i < 15 && !b.result; i++) {
       advance(b, 6);
@@ -223,7 +269,7 @@ test("the first defense is winnable from either station with modestly spaced fig
 });
 
 test("an early mixed escort and two different flagship fleets can win without a full tech tree", () => {
-  const escort = new Battle({ ...duel, rank: 2, stage: 2, enemy: "scrap", strength: 2, terrain: 3 });
+  const escort = new Battle({ ...duel, rank: 2, stage: 1, enemy: "scrap", strength: 2, terrain: 3 });
   escort.build(escort.stations[2]);
   let order = fighters;
   for (let turn = 0; turn < 60 && !escort.result; turn++) {
@@ -236,7 +282,7 @@ test("an early mixed escort and two different flagship fleets can win without a 
       ...duel,
       enemy: "hollow",
       boss: true,
-      rank: 5,
+      rank: 6,
       stage: 3,
       terrain: 3,
       strength: 5,
