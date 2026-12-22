@@ -438,6 +438,12 @@ strong {
   gap: 12px;
   margin: 21px 0 6px;
 }
+#version {
+  margin: 16px 0 0;
+  color: #9a9cc4;
+  font-size: 13px;
+  text-align: center;
+}
 .actions button {
   flex: 1;
   padding: 10px;

@@ -1,3 +1,4 @@
+import { siteVersion } from "#shared/ui/version";
 import "./menu.css";
 
 interface GameInfo {
@@ -20,6 +21,8 @@ const games = Object.entries(gameInfoByPath)
 const list = document.querySelector<HTMLUListElement>("#games");
 
 if (!list) throw new Error("The menu page has no #games list.");
+
+document.querySelector("#version")?.append(siteVersion);
 
 if (games.length === 0) {
   list.innerHTML = `<li class="menu-empty">No games yet. Run <code>npm run new-game &lt;id&gt;</code> to start one.</li>`;

@@ -1,3 +1,4 @@
+import { siteVersion } from "#shared/ui/version";
 import "./pause.css";
 import type { MenuInput } from "./input";
 
@@ -29,6 +30,11 @@ export function createPauseMenu(): PauseMenu {
   const rows = document.createElement("div");
   rows.className = "kk-pause-rows";
   panel.appendChild(rows);
+
+  const version = document.createElement("p");
+  version.className = "kk-pause-version";
+  version.textContent = siteVersion;
+  panel.appendChild(version);
   document.body.appendChild(overlay);
 
   let open = false;

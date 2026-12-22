@@ -40,6 +40,9 @@ The new game appears in the menu on reload. Edit `games/space-race/src/main.ts` 
 Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`), so the newest
 version of every game is always playable at the repo's Pages link.
 
+The menu and each game's pause screen show the deploy they came from, such as `v24 · cb280d5`: the workflow's run number
+and the commit. Anywhere else they show `dev`.
+
 ## Install on a phone
 
 Open the HTTPS site in Chrome on Android and choose **Install and create shortcut → Install** from the menu.

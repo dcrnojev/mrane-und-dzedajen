@@ -170,6 +170,13 @@ body {
   color: var(--muted);
 }
 
+.menu-version {
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 @media (hover: hover) {
   .menu-card:hover .menu-play {
     background: #ffb374;

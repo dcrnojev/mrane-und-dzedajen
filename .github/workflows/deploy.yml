@@ -9,6 +9,7 @@
 #   - Checkout skips Git LFS on purpose: only source files (.blend and similar) live in LFS and the build never reads
 #     them, so deploys spend none of the LFS bandwidth quota. A runtime asset type added to LFS would break the build.
 #   - The site is served from /<repo>/; vite.config.ts uses a relative base, so no path setting is needed here.
+#   - The version shown on the site is this workflow's run number. Renaming this file starts it again at 1.
 #   - Only the newest deploy runs; a push during a deploy cancels the older one.
 
 name: Deploy to GitHub Pages

@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { pwa } from "./scripts/pwa.ts";
+import { siteVersion } from "./scripts/site-version.ts";
 
 const root = import.meta.dirname;
 
@@ -12,7 +13,7 @@ const gamePages = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [pwa()],
+  plugins: [pwa(), siteVersion()],
   // Relative base so the build works from any subpath, such as a GitHub Pages project site.
   base: "./",
   assetsInclude: ["**/*.glb", "**/*.gltf"],

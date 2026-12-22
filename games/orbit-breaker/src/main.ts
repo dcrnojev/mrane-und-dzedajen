@@ -1,5 +1,6 @@
 import "./style.css";
 import { createKeyboard } from "#shared/input/keyboard";
+import { siteVersion } from "#shared/ui/version";
 import { Board } from "./board";
 import { Battle, fleet, sites, type Station } from "./battle";
 import { craft, worlds } from "./art";
@@ -9,6 +10,7 @@ const board = new Board(el("map") as HTMLCanvasElement);
 const keyboard = createKeyboard();
 const dialog = document.querySelector("dialog")!;
 const heading = document.querySelector("h2")!;
+el("version").textContent = siteVersion;
 function logo() {
   const c = el("logo") as HTMLCanvasElement;
   c.width = 114;

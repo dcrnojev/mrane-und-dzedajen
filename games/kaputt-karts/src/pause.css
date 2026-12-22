@@ -65,6 +65,13 @@
   background: #ff5a36;
 }
 
+.kk-pause-version {
+  margin: 0.75rem 0 0;
+  color: #b9b4cc;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 @media (max-height: 440px) {
   .kk-pause-panel {
     padding: 0.6rem 1rem;
@@ -77,6 +84,10 @@
 
   .kk-pause-rows {
     gap: 0.35rem;
+  }
+
+  .kk-pause-version {
+    margin-top: 0.35rem;
   }
 
   .kk-pause-rows button,
