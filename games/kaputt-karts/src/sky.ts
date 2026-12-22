@@ -111,8 +111,7 @@ function skyMaterial(colors: SkyColors, belowHorizon: ColorRepresentation, sunDi
 /** Paint soft sunlit edges once, then sample the panorama by viewing direction. */
 function cloudLayer() {
   const random = seededRandom(407);
-  return canvasTexture(4096, 384, (ctx) => {
-    ctx.filter = "blur(1px)";
+  const puffs = canvasTexture(4096, 384, (ctx) => {
     for (let i = 0; i < 36; i++) {
       const x = ((i + 0.5) * 4096) / 36;
       const y = 357 - random() ** 2 * 240;
@@ -140,5 +139,10 @@ function cloudLayer() {
         ctx.restore();
       }
     }
+  });
+  // Blur once: Chrome allocates a full-size layer for every fill drawn with a filter.
+  return canvasTexture(4096, 384, (ctx) => {
+    ctx.filter = "blur(1px)";
+    ctx.drawImage(puffs.image, 0, 0);
   });
 }
