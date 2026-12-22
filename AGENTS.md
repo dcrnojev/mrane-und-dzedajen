@@ -66,3 +66,15 @@ for the layout and commands; this file holds the rules.
 
 - `npm run check` and `npm run build` both pass.
 - Open the changed game (or the menu) in `npm run dev` and look at it. A green build doesn't prove a game plays.
+
+## Branches and pull requests
+
+Several people and their agents work here at once. For work on a branch:
+
+- **Rebase onto the latest `main` before opening a pull request, and again right before merging**: `git fetch origin`,
+  then `git rebase origin/main`. Don't merge `main` into the branch.
+- After a rebase, run `npm run check` and `npm run build` again, even without conflicts. Code can break without one:
+  a file moved on one side may still be imported at its old path on the other.
+- Resolve a conflict by keeping what both sides meant to do. Ask when that isn't clear; never drop the other side's
+  work to get past it.
+- Push a rebased branch with `git push --force-with-lease`, and only your own branch. Never force-push `main`.

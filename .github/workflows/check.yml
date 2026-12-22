@@ -1,0 +1,38 @@
+# Summary:
+#   1. Runs on every pull request to main, and again on each push to it.
+#   2. Installs dependencies with npm ci.
+#   3. Runs npm run check, which type-checks everything and checks formatting.
+#   4. Runs npm run build, which builds the menu and every game. Nothing is published.
+#
+# Notes:
+#   - Tests the pull request merged into main as main was at the last push. When main moves on, the result is out of
+#     date until the branch is rebased and pushed again.
+#   - GitHub doesn't start this workflow while the pull request conflicts with main. No check means rebase first.
+#   - Pushes straight to main skip this workflow; deploy.yml type-checks and builds those.
+#   - Checkout skips Git LFS, as in deploy.yml.
+
+name: Check pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
