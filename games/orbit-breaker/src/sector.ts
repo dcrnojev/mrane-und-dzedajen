@@ -76,6 +76,7 @@ export interface Star {
 }
 
 export const rift = 11;
+export const haven = 0;
 export const colony = 1;
 export const opal = 3;
 export const cinder = 4;

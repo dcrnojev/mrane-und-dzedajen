@@ -803,3 +803,20 @@
     font-size: 13px;
   }
 }
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 531px) {
+  #bridge.strategic:has(#inspector.guided) {
+    grid-template-columns: minmax(0, 1fr) clamp(232px, 38vw, 320px);
+  }
+  #inspector.guided .broadcast {
+    gap: 8px;
+    margin: 6px 0;
+  }
+  #inspector.guided .broadcast p {
+    margin: 4px 0;
+  }
+  #inspector.guided .radio {
+    padding: 6px;
+    margin: 6px 0;
+    gap: 8px;
+  }
+}

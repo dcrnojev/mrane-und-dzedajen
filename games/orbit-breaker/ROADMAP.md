@@ -8,7 +8,7 @@ The original campaign slots stay intact. Their territory and fleet progress carr
 
 - **Prologue.** One planet, one station site and fighters. Build the station, queue two fighter groups and start the drone drill.
   Leaving the drill or losing it keeps Kestrel safe.
-- **Border disputes.** Send a patrol to Opal. The first live victory unlocks frigates, research and diplomacy.
+- **Border disputes.** Send fighters to Opal and choose **Begin battle**. Mara guides the first turns through a refinery, settlement, research and a lab. **Skip guidance** hands over command early. The first live victory unlocks frigates, research and diplomacy.
   Each further victory earns one promotion. Claiming an empty system never skips a ship tier.
 - **Frontier war.** Spend two movement orders each turn. Supplies buy fleets, refineries, labs, bastions and aid.
   Tap a resource in the header to see how to use it. Reach five known systems with allies and win a second battle

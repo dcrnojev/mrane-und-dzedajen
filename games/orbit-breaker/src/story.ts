@@ -38,7 +38,7 @@ export const chapters: Record<Chapter, Transmission> = {
   concession: {
     heading: "Mineral rights",
     lines: [
-      ["scrap", "Terran patrol, this is Rook of the Scrapborn Clans. Get your drills off our asteroid."],
+      ["scrap", "Terran fighters, this is Rook of the Scrapborn Clans. Get your drills off our asteroid."],
       ["terran", "The treaty awards mining rights to whoever established operations first."],
       ["scrap", "Yes. We did. Eighty years ago. You’re standing on them."],
       ["finn", "Captain? There’s a plaque under our landing gear."],

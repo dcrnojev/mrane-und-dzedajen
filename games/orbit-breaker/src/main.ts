@@ -137,7 +137,7 @@ function radio(speaker: string, line: string, voice: "terran" | "finn" = "terran
 function guide() {
   if (!battle.training) {
     radio(
-      "Mara · First patrol",
+      "Mara · First battle",
       started ? "Keep launching fighters as credits come in." : "Build on + and queue fighters. Destroy the enemy core.",
     );
     return;

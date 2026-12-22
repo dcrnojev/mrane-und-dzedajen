@@ -1,5 +1,5 @@
 import { clouds, cores, craftFor, fragments, stars as nebula, stationFrame, surface, worlds } from "./art";
-import { colony, factions, port, type Faction, type Star } from "./sector";
+import { colony, factions, opal, port, type Faction, type Star } from "./sector";
 
 type Context = CanvasRenderingContext2D;
 interface Point {
@@ -14,6 +14,7 @@ interface Transit {
 }
 
 const cyan = factions.terran.color;
+const gold = "#ffda69";
 const ink = "#070b20";
 const neutral = "#c2c8e8";
 const tint = (s: Star) => (s.known && s.owner ? factions[s.owner].color : neutral);
@@ -120,7 +121,7 @@ function wreckage(g: Context, r: number) {
   g.restore();
 }
 
-function planet(g: Context, stars: Star[], index: number, p: Point, r: number, focus: boolean) {
+function planet(g: Context, stars: Star[], index: number, p: Point, r: number, selected: number, focus?: number) {
   const s = stars[index]!;
   const color = tint(s),
     font = Math.max(10, Math.round(r * 0.58));
@@ -159,7 +160,7 @@ function planet(g: Context, stars: Star[], index: number, p: Point, r: number, f
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.font = "bold " + font + "px monospace";
-  if (s.known && s.owner) {
+  if (focus === undefined && s.known && s.owner) {
     const x = Math.round(r * 0.72),
       y = -r - font * 0.55;
     const w = 2 * font;
@@ -179,9 +180,10 @@ function planet(g: Context, stars: Star[], index: number, p: Point, r: number, f
   const label = s.known ? s.name.toUpperCase() : "???";
   const labelWidth = Math.ceil(g.measureText(label).width) + 10;
   const top = Math.round(r + Math.max(4, r * 0.3));
-  g.fillStyle = focus ? "#faffff" : ink + "eb";
+  const active = index === (focus ?? selected);
+  g.fillStyle = active ? (index === focus ? gold : "#faffff") : ink + "eb";
   g.fillRect(-labelWidth / 2, top, labelWidth, font + 5);
-  g.fillStyle = focus ? ink : s.known ? color : "#8c95b9";
+  g.fillStyle = active ? ink : s.known ? color : "#8c95b9";
   g.fillText(label, 0, top + font * 0.5 + 3);
   g.restore();
 }
@@ -192,7 +194,7 @@ function reticle(g: Context, p: Point, r: number, color: string) {
   const u = Math.max(2, Math.round(r * 0.14));
   for (let i = 0; i < 2; i++) {
     g.scale(-1, 1);
-    for (const border of [1, 0]) {
+    for (let border = 1; border >= 0; border--) {
       g.fillStyle = border ? ink : color;
       g.fillRect(r - border, -3 * u - border, u + 2 * border, 6 * u + 2 * border);
       g.fillRect(r - u - border, -3 * u - border, u + 2 * border, u + 2 * border);
@@ -430,7 +432,7 @@ export class Galaxy {
     this.paths = [];
   }
 
-  private paint(stars: Star[], selected: number, source: number | null, targets: number[]) {
+  private paint(stars: Star[], selected: number, source: number | null, targets: number[], focus?: number) {
     const { chart: g, width: w, height: h, radius: r } = this;
     this.points = stars.map((s) => ({ x: Math.round((w * s.x) / 100), y: Math.round((h * s.y) / 100) }));
     g.drawImage(nebula, 0, 0, w, h);
@@ -453,20 +455,25 @@ export class Galaxy {
         route(g, this.points[source]!, this.points[i]!, "#f8ff95", Math.max(2, r * 0.16), warp);
       }
     }
-    stars.forEach((_, i) => planet(g, stars, i, this.points[i]!, r, i === selected));
+    if (focus === opal && !stars[opal]!.owner) route(g, this.points[colony]!, this.points[opal]!, gold, Math.max(2, r * 0.16));
+    stars.forEach((_, i) => planet(g, stars, i, this.points[i]!, r, selected, focus));
   }
 
-  draw(stars: Star[], selected: number, source: number | null, time: number, destinations?: number[]) {
+  draw(stars: Star[], selected: number, source: number | null, time: number, destinations?: number[], focus?: number) {
     const { screen: g, width: w, height: h, radius: r } = this;
     if (!w || !h) return;
     if (this.key && time >= this.lastFrame && time - this.lastFrame < 1 / 24) return;
     const targets = destinations ?? (source === null ? [] : stars[source]!.links);
-    const key = [selected, source, targets.join(","), ...stars.map((s) => [s.owner, s.fleet, s.known, s.fort, s.abandoned].join("/"))].join(
-      "|",
-    );
+    const key = [
+      selected,
+      source,
+      focus,
+      targets.join(","),
+      ...stars.map((s) => [s.owner, s.fleet, s.known, s.fort, s.abandoned].join("/")),
+    ].join("|");
     if (key !== this.key) {
       this.key = key;
-      this.paint(stars, selected, source, targets);
+      this.paint(stars, selected, source, targets, focus);
     }
     this.lastFrame = time;
     g.drawImage(this.chart.canvas, 0, 0, w, h);
@@ -484,7 +491,13 @@ export class Galaxy {
       if (s.terrain === 0 && !s.abandoned && s.owner !== "hollow") {
         g.drawImage(clouds[Math.floor(time * 5) % clouds.length]!, p.x - r, p.y - r, r * 2, r * 2);
       }
-      if (i === selected || targets.includes(i) || i === source) {
+      if (i === focus) {
+        const offset = r + 7 + Math.round(3 * Math.sin(time * 3));
+        reticle(g, p, offset, gold);
+        const u = Math.max(2, Math.round(r * 0.13));
+        g.fillStyle = gold;
+        for (let row = 0; row < 3; row++) g.fillRect(p.x - (2.5 - row) * u, p.y - offset - (3 - row) * u, (5 - 2 * row) * u, u);
+      } else if (focus === undefined && (i === selected || targets.includes(i) || i === source)) {
         reticle(g, p, r + 4 + pulse, i === source ? cyan : targets.includes(i) ? "#f8ff95" : "#ffffff");
       }
     }
@@ -511,7 +524,8 @@ export class Galaxy {
       const x = a.x + (b.x - a.x) * progress,
         y = a.y + (b.y - a.y) * progress;
       halo(g, x, y, r * 1.65, factions[transit.faction].color + "89");
-      ship(g, 1, transit.faction, Math.max(21, r * 1.35), x, y, angle, time);
+      const fighter = focus === opal && transit.from === colony && transit.to === opal;
+      ship(g, fighter ? 0 : 1, transit.faction, Math.max(21, r * 1.35), x, y, angle, time);
       return true;
     });
   }

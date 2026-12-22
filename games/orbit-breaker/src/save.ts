@@ -6,6 +6,7 @@ function between(value: number, min = 0, max = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(value) && value >= min && value <= max;
 }
 function valid(c: Campaign) {
+  if (c.guidance !== undefined && c.guidance !== "skipped" && c.guidance !== "completed") return false;
   if (!between(c.turn, 1) || !between(c.orders, 0, 2) || !between(c.supplies) || !between(c.science)) return false;
   if (![null, "Victory", "Defeat"].includes(c.result)) return false;
   if (!Array.isArray(c.log) || !c.log.every((line) => typeof line === "string")) return false;
@@ -70,6 +71,7 @@ const key = (slot: Slot) => "orbit-breaker.v2." + slot;
 
 // Keep the original campaign slots intact. Old patrol rank zero was already a live siege.
 function upgrade(c: Campaign) {
+  c.guidance = "skipped";
   c.rank++;
   c.adaptation = 0;
   c.invasion = c.turn >= 6 ? 6 : null;

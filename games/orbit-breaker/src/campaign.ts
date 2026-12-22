@@ -27,6 +27,7 @@ export interface Encounter {
   defending: boolean;
 }
 export interface Campaign {
+  guidance?: "skipped" | "completed";
   turn: number;
   rank: number;
   supplies: number;
@@ -146,7 +147,7 @@ export function objective(c: Campaign) {
   if (c.result) return c.result;
   if (!c.rank) return "Complete flight training";
   if (c.encounter) return (c.encounter.defending ? "Defend " : "Invade ") + c.stars[c.encounter.to]!.name;
-  if (firstLanding(c)) return "Send a patrol to Opal";
+  if (firstLanding(c)) return "Investigate Opal";
   if (c.rank === 1) return "Win a battle to earn frigates";
   if (!c.invasion) {
     if (signalDue(c)) return "End turn to trace Finn’s signal";
@@ -184,7 +185,7 @@ export function unlock(c: Campaign, tech: Tech) {
   return true;
 }
 export const projects = {
-  fleet: ["Deploy fleet", 3, "+1 fleet at this system"],
+  fleet: ["Build a fleet", 3, "Add one group of ships here"],
   mine: ["Refinery", 4, "+2 supplies per turn"],
   lab: ["Research lab", 5, "+1 research per turn"],
   fort: ["Bastion", 5, "+2 defense when invaded"],

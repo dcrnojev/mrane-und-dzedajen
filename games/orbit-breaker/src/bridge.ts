@@ -1,5 +1,6 @@
 import { siteVersion } from "#shared/ui/version";
 import type { Soundtrack } from "./audio";
+import { guidance } from "./guidance";
 import { Galaxy } from "./galaxy";
 import { playTransmission } from "./cinematic";
 import { portrait, voices, type Voice } from "./portraits";
@@ -56,6 +57,7 @@ export class Bridge {
   private selected = 1;
   private source: number | null = null;
   private routes: number[] = [];
+  private guideFocus?: number;
   private count = 1;
   private lastCall?: Chapter;
   private advanceRadio?: (time: number) => void;
@@ -81,7 +83,7 @@ export class Bridge {
     this.title();
   }
   draw(t: number) {
-    this.galaxy.draw(landing.hidden ? this.state.stars : [], this.selected, this.source, t, this.routes);
+    this.galaxy.draw(landing.hidden ? this.state.stars : [], this.selected, this.source, t, this.routes, this.guideFocus);
     if (!landing.hidden && !panel.open) return;
     if (t - this.lastPortrait > 0.095) {
       if (!panel.open) this.advanceRadio?.(t);
@@ -380,7 +382,11 @@ export class Bridge {
     const command = button("☰", () => this.menu(), "menu-key");
     command.setAttribute("aria-label", "Command menu");
     hud.replaceChildren(command, element("b", !c.rank ? "Terran Union" : "Turn " + c.turn, "turn"));
-    const landing = firstLanding(c);
+    const lesson = guidance(c);
+    const openingBattle = !!c.encounter && c.encounter.to === opal && c.rank === 1 && !c.guidance && c.turn <= 3;
+    this.guideFocus = openingBattle ? opal : lesson?.focus;
+    inspector.classList.toggle("guided", this.guideFocus !== undefined);
+    if (this.guideFocus !== undefined) this.selected = this.guideFocus;
     if (!c.rank) hud.append(element("small", "Kestrel · Local orbit", "kicker"));
     else
       for (const [label, value, extra, detail] of [
@@ -396,9 +402,14 @@ export class Bridge {
           gain.science,
           "Spend research on permanent upgrades in the tech tree. Earn two per turn, plus one per lab.",
         ],
-        ["Orders", c.orders, 0, "Each fleet movement costs one order, regardless of fleet size. End your turn to refresh both orders."],
+        [
+          "Orders",
+          c.orders,
+          0,
+          "An order is one move between worlds. You can move several fleets together for one order. End your turn to refresh both orders.",
+        ],
       ] as const) {
-        if ((landing && label !== "Orders") || (c.rank < 2 && label === "Research")) continue;
+        if (openingBattle || (lesson && lesson.resource !== label) || (c.rank < 2 && label === "Research")) continue;
         const stat = button(
           "",
           () => {
@@ -413,11 +424,19 @@ export class Bridge {
       }
     const unread = c.inbox.filter((id) => !c.read.includes(id) && (chapters[id].choices || id === "silence" || id === "heart")).length;
     toolbar.replaceChildren(button("Comms" + (unread ? " " + unread : ""), () => this.inbox(), unread ? "notice" : ""));
+    const followGuide = () => {
+      if (!lesson || !lesson.run(c, (...args) => this.galaxy.travel(...args))) return;
+      this.outcome = "";
+      this.update();
+      this.sound.play(lesson.sound);
+    };
     if (c.result) {
       toolbar.append(button("Return to title", () => this.title(), "primary"));
     } else if (c.encounter) {
-      toolbar.append(button(!c.rank ? "Start training ›" : "Deploy fleet ›", () => this.deploy(), "primary"));
-    } else if (!landing) {
+      toolbar.append(button(!c.rank ? "Start training ›" : "Begin battle ›", () => this.deploy(), "primary"));
+    } else if (lesson) {
+      toolbar.append(button(lesson.action, followGuide, "primary"));
+    } else {
       if (c.rank >= 2)
         toolbar.append(
           button("Research", () => this.labs()),
@@ -437,6 +456,16 @@ export class Bridge {
     }
     targets.replaceChildren();
     for (const [i, s] of c.stars.entries()) {
+      if (this.guideFocus !== undefined) {
+        if (i === opal && firstLanding(c)) {
+          const marker = button("", followGuide, "target");
+          marker.setAttribute("aria-label", "Opal · Send Finn’s fighters");
+          marker.style.left = s.x + "%";
+          marker.style.top = s.y + "%";
+          targets.append(marker);
+        }
+        continue;
+      }
       if (!c.rank && i !== colony) continue;
       const btn = button("", () => this.select(i), c.rank ? "target" : "target homeworld");
       btn.setAttribute(
@@ -449,17 +478,36 @@ export class Bridge {
       btn.style.top = (c.rank ? s.y : 50) + "%";
       targets.append(btn);
     }
+    if (lesson) {
+      this.advanceRadio = undefined;
+      inspector.scrollTop = 0;
+      inspector.replaceChildren(
+        element("small", act(c), "kicker"),
+        element("div", lesson.title, "objective"),
+        messageBox("terran", lesson.line),
+      );
+      if (!this.autosaved) inspector.append(element("strong", "Storage unavailable · Progress unsaved"));
+      if (!firstLanding(c) && c.turn < 3)
+        inspector.append(
+          button(
+            "Skip guidance",
+            () => {
+              c.guidance = "skipped";
+              this.update();
+            },
+            "quiet",
+          ),
+        );
+      return;
+    }
     this.details();
   }
   private select(i: number) {
     const c = this.state;
     this.selected = i;
-    if (firstLanding(c) && i === opal) {
-      this.source = colony;
-      this.routes = [opal];
-    }
+
     if (this.source !== null && this.routes.includes(i)) {
-      this.count = firstLanding(c) ? 1 : Math.min(c.stars[this.source]!.fleet, c.stars[i]!.owner === "terran" ? 5 - c.stars[i]!.fleet : 5);
+      this.count = Math.min(c.stars[this.source]!.fleet, c.stars[i]!.owner === "terran" ? 5 - c.stars[i]!.fleet : 5);
     } else {
       this.source = null;
       this.routes = [];
@@ -481,10 +529,7 @@ export class Bridge {
     inspector.scrollTop = 0;
     if (!this.autosaved) inspector.append(element("strong", "Storage unavailable · Progress unsaved"));
     if (!s) return;
-    if (firstLanding(c)) {
-      toolbar.querySelector(".primary")?.remove();
-      if (this.source === null) toolbar.append(button("Patrol Opal ›", () => this.select(opal), "primary"));
-    }
+
     if (!c.rank) {
       inspector.append(element("h3", "Kestrel"), element("div", "One station · Fighter wing", "owner"));
       this.radio("distress");
@@ -504,6 +549,18 @@ export class Bridge {
       const { to, from, count, defending } = c.encounter;
       const task = mission(c);
       const disputed = to === opal && !c.inbox.includes("salvagers");
+      if (this.guideFocus === opal) {
+        if (disputed) this.radio("concession");
+        inspector.append(
+          messageBox(
+            "terran",
+            disputed
+              ? "Finn’s at Opal. Build on both + sites, then keep launching fighters until Rook’s core falls."
+              : "Take back Opal. Both station sites are yours to build on. Send fighters as soon as the credits come in.",
+          ),
+        );
+        return;
+      }
       if (disputed) this.radio("concession");
       inspector.append(
         element("p", c.stars[from]!.name + " → " + c.stars[to]!.name + " · " + count + " inbound · " + factions[task.enemy].name),
@@ -547,31 +604,28 @@ export class Bridge {
       return;
     }
     if (this.source === null) {
-      if (firstLanding(c)) {
-        this.radio("patrol", 3);
-        inspector.append(element("p", "Opal’s miners need a patrol. Select Opal to send a fleet. Each move costs one order."));
-      } else {
-        if (c.invasion && !c.read.includes("silence"))
-          inspector.append(
-            choice("▶ The Noctis signal", "Emergency channel · Play recording", () => this.openMessage("silence"), "signal"),
-          );
-        else if (c.inbox.includes("heart") && !c.read.includes("heart"))
-          inspector.append(button("▶ Clear for approach", () => this.openMessage("heart"), "notice"));
-        else if (c.inbox.includes("echo") && !c.read.includes("echo") && !c.invasion) this.radio("echo");
-        else if (!c.invasion && c.rank === 2 && !c.read.includes("frontier")) this.radio("frontier");
-        else if (c.rank === 1 && !c.read.includes("salvagers")) this.radio("salvagers");
-        else if (c.invasion && c.events.includes("alliance") && !c.read.includes("alliance")) this.radio("alliance");
-        else if (c.inbox.includes("rescue") && !c.read.includes("rescue")) this.radio("rescue");
-        else if (c.events.includes("return") && !c.read.includes("return")) this.radio("return");
-        if (this.outcome) inspector.append(element("small", this.outcome, "outcome"));
+      if (c.turn === 3 && c.guidance === "completed" && !c.invasion && c.orders === 2 && c.rank === 2)
         inspector.append(
-          button(
-            promotions[c.rank]![0] + " · " + (promotions[c.rank + 1] ? "Next " + promotions[c.rank + 1]![0] : "Max rank"),
-            () => this.ranks(),
-            "rank",
-          ),
+          messageBox("terran", "Choose a blue world, then Move fleets. To send two fleets together, build a second fleet there first."),
         );
-      }
+      else if (c.invasion && !c.read.includes("silence"))
+        inspector.append(choice("▶ The Noctis signal", "Emergency channel · Play recording", () => this.openMessage("silence"), "signal"));
+      else if (c.inbox.includes("heart") && !c.read.includes("heart"))
+        inspector.append(button("▶ Clear for approach", () => this.openMessage("heart"), "notice"));
+      else if (c.inbox.includes("echo") && !c.read.includes("echo") && !c.invasion) this.radio("echo");
+      else if (!c.invasion && c.rank === 2 && !c.read.includes("frontier")) this.radio("frontier");
+      else if (c.rank === 1 && !c.read.includes("salvagers")) this.radio("salvagers");
+      else if (c.invasion && c.events.includes("alliance") && !c.read.includes("alliance")) this.radio("alliance");
+      else if (c.inbox.includes("rescue") && !c.read.includes("rescue")) this.radio("rescue");
+      else if (c.events.includes("return") && !c.read.includes("return")) this.radio("return");
+      if (this.outcome) inspector.append(element("small", this.outcome, "outcome"));
+      inspector.append(
+        button(
+          promotions[c.rank]![0] + " · " + (promotions[c.rank + 1] ? "Next " + promotions[c.rank + 1]![0] : "Max rank"),
+          () => this.ranks(),
+          "rank",
+        ),
+      );
     }
     const heading = element("h3", s.known ? s.name : "Uncharted");
     if (s.known && s.owner) heading.style.color = factions[s.owner].color;
@@ -595,25 +649,39 @@ export class Bridge {
     if (this.source !== null) {
       const from = this.source;
       if (from === i) {
-        inspector.append(element("p", "Pick a highlighted destination."));
+        inspector.append(element("p", "Pick a highlighted world. Move to an empty one to claim it, or an enemy one to fight."));
         for (const j of this.routes) inspector.append(button("→ " + c.stars[j]!.name, () => this.select(j)));
       } else {
         const a = c.stars[from]!;
-        const amount = element("div", "", "amount");
         const max = Math.min(a.fleet, s.owner === "terran" ? 5 - s.fleet : 5);
-        const change = (delta: number) => {
-          this.count += delta;
-          this.details();
-        };
-        amount.append(
-          button("−", () => change(-1), "", this.count === 1),
-          element("b", this.count + " / " + max),
-          button("+", () => change(1), "", this.count === max),
-        );
+        if (max === 1) {
+          inspector.append(element("p", "Send 1 fleet from " + a.name + "."));
+          if (a.fleet === 1) inspector.append(element("small", "This leaves no fleets at " + a.name + "."));
+        } else {
+          const amount = element("div", "", "amount");
+          const change = (delta: number) => {
+            this.count += delta;
+            this.details();
+          };
+          amount.append(
+            button("−", () => change(-1), "", this.count === 1),
+            element("b", this.count + " / " + max),
+            button("+", () => change(1), "", this.count === max),
+          );
+          inspector.append(
+            element("p", "How many fleets from " + a.name + "?"),
+            amount,
+            element(
+              "small",
+              "One fleet can take a world. " +
+                (s.owner && s.owner !== "terran"
+                  ? "Extra fleets strengthen your core in battle."
+                  : "Any fleets you leave behind can defend " + a.name + "."),
+            ),
+          );
+        }
         const verb = !s.owner ? "Claim" : s.owner === "terran" ? "Reinforce" : "Invade";
-        inspector.append(element("p", "Fleets from " + a.name), amount);
-        const actions = firstLanding(c) ? toolbar : inspector;
-        actions.append(
+        inspector.append(
           button(
             verb + " " + s.name,
             () => {
@@ -635,13 +703,12 @@ export class Bridge {
       const routes = destinations(c, i);
       inspector.append(
         button(
-          !c.orders ? "No orders left" : !s.fleet ? "Deploy a fleet first" : !routes.length ? "No open lanes" : "Move fleets →",
+          !c.orders ? "No orders left" : !s.fleet ? "Build a fleet here first" : !routes.length ? "No open lanes" : "Move fleets →",
           () => this.plot(i),
           "primary",
           !routes.length,
         ),
       );
-      if (firstLanding(c)) return;
       inspector.append(
         element(
           "small",
@@ -801,13 +868,15 @@ export class Bridge {
     this.window("Command");
     const checkpoint = load("checkpoint");
     panel.append(button("Flight log", () => this.journal()));
-    if (!c.rank)
+    if (this.guideFocus !== undefined)
+      panel.append(element("p", "Follow Mara’s instructions and use the bright button below the map when you’re ready."));
+    else if (!c.rank)
       panel.append(element("p", "Start training when ready. Build one station and launch two fighter groups against simulated targets."));
     else
       panel.append(
         element(
           "p",
-          "Use two movement orders each turn. Claim linked systems or invade a rival to start a siege. A larger attacking group adds core health. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
+          "A fleet is a group of ships. The number beside a world counts its fleets. Move between linked worlds twice each turn. Extra attacking fleets add core health. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
         ),
       );
     if (c.invasion)
@@ -815,7 +884,7 @@ export class Bridge {
         element("p", "Hold seven systems with allies, take Noctis and clear the Hollow. Losing your last planet ends the campaign."),
       );
     panel.append(
-      element("small", this.autosaved ? "Autosaved · Battles reload from deployment" : "Storage unavailable · Not saved"),
+      element("small", this.autosaved ? "Autosaved · Battles restart from the map" : "Storage unavailable · Not saved"),
       button("Save checkpoint", () => {
         if (save(c, "checkpoint")) this.menu();
         else this.window("Storage unavailable");

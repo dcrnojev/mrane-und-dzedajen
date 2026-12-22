@@ -25,6 +25,7 @@ const {
   coalition,
 } = await import("../src/campaign.ts");
 const { sector, rift, colony, opal, cinder, port, echo, research, branches } = await import("../src/sector.ts");
+const { guidance } = await import("../src/guidance.ts");
 const { answer, ending, rookHail } = await import("../src/story.ts");
 const { save, load } = await import("../src/save.ts");
 const { Battle, fleet } = await import("../src/battle.ts");
@@ -134,6 +135,65 @@ test("Rook remembers the opening ship and the result of the previous fight", () 
   assert.ok(move(c, cinder, 6, 1));
   assert.ok(resolveBattle(c, false, "Fighters"));
   assert.match(rookHail(c), /send you back after Rust/i);
+});
+
+test("Mara sends one group to Opal and each lesson spends exactly what the player approved", () => {
+  const c = newCampaign();
+  assert.equal(guidance(c), undefined);
+  resolveBattle(c, true);
+  const routes = [];
+  const follow = () => {
+    const lesson = guidance(c);
+    assert.ok(lesson);
+    assert.ok(lesson.run(c, (...route) => routes.push(route)));
+  };
+  follow();
+  assert.deepEqual(routes, [[colony, opal, "terran"]]);
+  assert.equal(c.stars[colony].fleet, 2);
+  assert.equal(c.stars[opal].fleet, 1);
+  assert.equal(guidance(c), undefined);
+  resolveBattle(c, true);
+  assert.equal(c.supplies, 6);
+  follow();
+  assert.ok(c.stars[opal].mine);
+  assert.equal(c.supplies, 2);
+  follow();
+  assert.equal(c.stars[0].owner, "terran");
+  assert.equal(c.orders, 0);
+  follow();
+  assert.equal(c.turn, 2);
+  assert.equal(c.supplies, 7);
+  follow();
+  assert.deepEqual(c.tech, ["plasma"]);
+  assert.equal(c.science, 2);
+  follow();
+  assert.ok(c.stars[colony].lab);
+  assert.equal(c.supplies, 2);
+  follow();
+  assert.equal(c.turn, 3);
+  assert.equal(c.science, 5);
+  follow();
+  assert.equal(c.guidance, "completed");
+  assert.equal(guidance(c), undefined);
+  assert.ok(destinations(c, colony).length);
+});
+
+test("Mara offers a retry after a loss and yields control when guidance is skipped", () => {
+  const c = newCampaign();
+  resolveBattle(c, true);
+  guidance(c).run(c, () => {});
+  resolveBattle(c, false);
+  assert.ok(guidance(c).run(c, () => {}));
+  assert.equal(c.encounter.to, opal);
+  resolveBattle(c, false);
+  assert.ok(guidance(c).run(c, () => {}));
+  assert.equal(c.turn, 2);
+  assert.ok(guidance(c).run(c, () => {}));
+  resolveBattle(c, true);
+  assert.ok(guidance(c));
+  c.guidance = "skipped";
+  assert.equal(guidance(c), undefined);
+  assert.ok(ready(c));
 });
 
 test("a neutral landing uses an order without granting a rank, supplies and research accrue on the next turn", () => {
