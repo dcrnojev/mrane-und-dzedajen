@@ -1,0 +1,707 @@
+#bridge {
+  position: relative;
+  height: 100%;
+  font-family: Consolas, "Courier New", monospace;
+  --edge: #414775;
+  --box: #161936;
+  --lit: #a998ff;
+  --muted: #bbc2e3;
+  --night: #090b20;
+  --pad: clamp(12px, 1.7vw, 28px);
+}
+#chart,
+#sky,
+#landing,
+#targets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#bridge button,
+#bridge .toprail a {
+  font: inherit;
+  font-weight: bold;
+  border: 2px solid #494f7d;
+  border-radius: 5px;
+  min-height: 42px;
+  padding: 10px 14px;
+  text-align: center;
+  color: #f1f0ff;
+  background: linear-gradient(#292d55, #1a1e40);
+  box-shadow:
+    inset 0 2px #cbd6ff12,
+    0 3px #07091c;
+}
+#bridge button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+#bridge button.primary {
+  background: linear-gradient(#81ffe4 0 8%, #53f4d0 8% 77%, #46e7c1 77%);
+  color: #0a2335;
+  border-color: #aeffed;
+  box-shadow:
+    0 3px #188f8d,
+    0 6px #06091e;
+}
+#bridge .primary small {
+  color: #185255;
+}
+#bridge button.quiet {
+  border-color: transparent;
+  background: #0a0c239c;
+  box-shadow: none;
+  color: var(--muted);
+}
+#bridge button:focus-visible,
+#bridge a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  #bridge button:enabled:hover,
+  #bridge .toprail a:hover {
+    filter: brightness(1.19);
+    border-color: #ccc7ff;
+  }
+}
+#bridge small {
+  display: block;
+  color: var(--muted);
+  font:
+    500 14px/1.35 "Trebuchet MS",
+    Arial,
+    sans-serif;
+}
+#bridge b {
+  font-weight: bold;
+}
+#landing {
+  background: linear-gradient(90deg, #090a208f, transparent 58%);
+}
+.toprail {
+  position: absolute;
+  inset: clamp(10px, 4vh, 42px) 3vw auto;
+  display: flex;
+  justify-content: space-between;
+}
+#bridge .toprail :is(a, button) {
+  min-height: 34px;
+  background: #0f112eab;
+  border: 1px solid #5b598f;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.mark {
+  position: absolute;
+  top: 51%;
+  left: 7%;
+  width: 41%;
+  max-width: 740px;
+  transform: translateY(-50%);
+  text-align: center;
+}
+.mark h1 {
+  display: block;
+}
+#wordmark {
+  width: 100%;
+  filter: drop-shadow(0 5px 0 #090a20);
+}
+.subtitle {
+  color: #ffe8b7;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  font-size: clamp(12px, 1.5vw, 25px);
+  text-shadow: 0 2px #501c4e;
+  margin: 3% auto 8%;
+}
+.subtitle:before,
+.subtitle:after {
+  content: "";
+  display: inline-block;
+  width: 7%;
+  height: 2px;
+  background: #ffb26b;
+  vertical-align: middle;
+  margin: 0 3%;
+}
+#modes {
+  display: grid;
+  gap: 14px;
+  margin: auto;
+  width: min(78%, 380px);
+}
+#bridge #modes button {
+  font-size: clamp(17px, 1.48vw, 25px);
+  min-height: clamp(47px, 7vh, 69px);
+  text-align: center;
+  align-items: center;
+}
+#bridge #modes .quiet {
+  font-size: 14px;
+  min-height: 30px;
+}
+#bridge.strategic {
+  display: grid;
+  grid-template-areas: "hud hud" "map side" "bar side";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 400px);
+}
+.strategic #chart {
+  grid-area: map;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#bridge .target {
+  position: absolute;
+  transform: translate(-50%, -46%);
+  padding: 0;
+  width: 20%;
+  height: 27%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#bridge .target:hover {
+  background: radial-gradient(closest-side, #ddffff25, transparent);
+}
+#hud,
+#toolbar {
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 32px);
+  padding: 12px var(--pad);
+}
+#hud {
+  grid-area: hud;
+  border-bottom: 2px solid var(--stroke);
+  justify-content: space-between;
+}
+#bridge .menu-key {
+  font-size: 20px;
+  line-height: 1;
+  padding: 6px;
+  min-width: 42px;
+}
+.turn {
+  text-transform: uppercase;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+  font-size: clamp(16px, 1.6vw, 27px);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: clamp(16px, 1.6vw, 25px);
+}
+#bridge .stat small,
+#bridge .kicker {
+  text-transform: uppercase;
+  font:
+    bold 0.71em Consolas,
+    monospace;
+  letter-spacing: 0.075em;
+}
+.stat em {
+  color: var(--mint);
+  font-style: normal;
+  font-size: 0.7em;
+}
+.stat:nth-child(4) {
+  color: #cbabff;
+}
+.stat:nth-child(5) {
+  color: var(--cyan);
+}
+#toolbar {
+  grid-area: bar;
+  border-top: 2px solid var(--stroke);
+  gap: 10px;
+}
+#toolbar button {
+  flex: auto;
+}
+#toolbar .primary {
+  margin-left: auto;
+}
+#inspector {
+  grid-area: side;
+  overflow: auto;
+  background: linear-gradient(150deg, #1d2044, #10132b 70%);
+  border-left: 2px solid var(--stroke);
+  padding: var(--pad);
+  scrollbar-width: thin;
+}
+#bridge .kicker {
+  color: var(--lit);
+  font-size: 13px;
+}
+.objective {
+  margin: 7px 0 var(--pad);
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: var(--pad);
+  font:
+    bold 16px/1.32 "Trebuchet MS",
+    Arial,
+    sans-serif;
+}
+#bridge .rank {
+  font-size: 12px;
+  color: #e4caff;
+  border: 1px solid #665695;
+  min-height: 28px;
+  padding: 4px;
+  margin: 0 0 10px;
+  background: #27224a;
+}
+#inspector h3 {
+  margin: 0 0 3px;
+  letter-spacing: 0.015em;
+  font-size: clamp(24px, 2.1vw, 36px);
+}
+.owner {
+  color: #d7dcff;
+  font:
+    normal 15px "Trebuchet MS",
+    Arial,
+    sans-serif;
+  margin-bottom: 12px;
+}
+#inspector p {
+  font-size: 15px;
+}
+#inspector button {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+#bridge .choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  justify-content: center;
+}
+#bridge .project {
+  position: relative;
+  padding-right: 48px;
+}
+.project span {
+  position: absolute;
+  right: 10px;
+  color: var(--gold);
+  font-size: 14px;
+}
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: center;
+  margin: 10px auto;
+}
+#inspector .amount button {
+  width: 44px;
+  margin: 0;
+}
+#panel {
+  width: min(94vw, 560px);
+  max-height: 94dvh;
+  padding: clamp(16px, 2.1vw, 32px);
+  border-radius: 6px;
+  border: 2px solid #7178ae;
+  background: linear-gradient(140deg, #20244a, #10132d);
+  box-shadow:
+    inset 0 4px #acb1ff19,
+    0 7px #08091e,
+    0 0 60px #0607188a;
+  overscroll-behavior: contain;
+}
+#panel.wide {
+  width: min(95vw, 1020px);
+}
+#panel::backdrop {
+  background: #04051ac4;
+}
+#panel h2 {
+  margin: 0 32px 16px 0;
+  color: #ebefff;
+  line-height: 1.1;
+  font-size: clamp(20px, 2.2vw, 30px);
+}
+#panel p,
+#inspector p {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  margin: 10px 0;
+}
+#panel > button {
+  width: 100%;
+  margin: 7px 0;
+}
+#panel > small {
+  margin-top: 12px;
+}
+#bridge .dismiss {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  line-height: 1;
+  width: 34px;
+  font-size: 23px;
+  margin: 0;
+  padding: 4px;
+  min-height: 34px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--muted);
+}
+#panel label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 20px auto;
+}
+#panel input {
+  width: 68%;
+  accent-color: var(--mint);
+}
+.broadcast {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 16px auto;
+}
+.portrait {
+  width: clamp(76px, 10vw, 112px);
+  aspect-ratio: 1;
+  border: 2px solid;
+  box-shadow: 0 4px #06081d;
+}
+.broadcast p {
+  margin-bottom: 0;
+}
+.teams,
+.tree {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#bridge .team {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  margin: 8px auto;
+  font-size: 16px;
+  min-height: 48px;
+  text-align: left;
+  padding: 7px;
+}
+.team .portrait {
+  width: 48px;
+}
+#bridge .team[aria-pressed="true"] {
+  border-color: var(--team);
+  color: var(--team);
+  background: #101531;
+}
+.tree {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.tree > div {
+  display: grid;
+  grid-template-rows: auto repeat(3, 1fr);
+  gap: 14px;
+  --branch: #ff9ba5;
+}
+.tree > div:nth-child(2) {
+  --branch: var(--cyan);
+}
+.tree > div:nth-child(3) {
+  --branch: var(--gold);
+}
+.tree > div:nth-child(4) {
+  --branch: #d1aaff;
+}
+.tree h3 {
+  font-size: 17px;
+  margin: 0;
+  color: var(--branch);
+}
+#bridge .tree .choice {
+  justify-content: start;
+  padding: 10px;
+  position: relative;
+}
+#bridge .tree .choice:before {
+  content: "";
+  width: 2px;
+  height: 14px;
+  position: absolute;
+  left: 16px;
+  bottom: 100%;
+  background: var(--branch);
+}
+#bridge .tree .choice:first-of-type:before {
+  display: none;
+}
+#bridge .tree .learned {
+  opacity: 1;
+  border-color: var(--branch);
+  background: #0e122c;
+}
+.tree span {
+  font-size: 12px;
+  color: var(--branch);
+  padding-top: 6px;
+  margin-top: auto;
+}
+.entry {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+  color: #dbe0ff;
+}
+@media (max-width: 900px), (max-height: 600px) {
+  #bridge {
+    --pad: 12px;
+    font-size: 14px;
+  }
+  #bridge.strategic {
+    grid-template-columns: minmax(0, 1fr) clamp(206px, 28vw, 258px);
+  }
+  #hud,
+  #toolbar {
+    padding: 7px 10px 9px;
+    gap: 7px;
+  }
+  #bridge button {
+    min-height: 34px;
+    padding: 7px 9px;
+  }
+  #bridge .menu-key {
+    min-height: 32px;
+    min-width: 32px;
+    font-size: 16px;
+  }
+  #bridge small {
+    font-size: 12px;
+  }
+  #inspector button {
+    margin-top: 7px;
+  }
+  #inspector h3 {
+    font-size: 21px;
+  }
+  .objective,
+  .owner,
+  #inspector p,
+  #bridge .project {
+    font-size: 13px;
+  }
+  .objective {
+    margin: 5px auto 8px;
+    padding-bottom: 7px;
+  }
+  #panel .portrait {
+    width: 78px;
+  }
+  #panel .team .portrait {
+    width: 38px;
+  }
+  #bridge .team {
+    font-size: 14px;
+  }
+  .tree {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tree h3 {
+    font-size: 15px;
+  }
+  .tree > div {
+    gap: 10px;
+  }
+  .broadcast {
+    margin: 9px auto;
+  }
+  #panel > button {
+    margin: 5px 0;
+  }
+  #panel h2 {
+    margin-bottom: 8px;
+  }
+  #panel p {
+    line-height: 1.35;
+  }
+  #bridge .target {
+    padding: 0;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .mark {
+    width: 40%;
+    left: 7%;
+    top: 54%;
+  }
+  #wordmark {
+    width: min(100%, 74vh);
+    margin: auto;
+  }
+  #modes {
+    gap: 8px;
+  }
+  #bridge #modes button {
+    min-height: 34px;
+    font-size: 15px;
+    padding: 6px;
+  }
+  .subtitle {
+    margin: 1% auto 4%;
+    font-size: 11px;
+  }
+  #bridge .toprail :is(a, button) {
+    font-size: 12px;
+    min-height: 28px;
+    padding: 5px 10px;
+  }
+  #panel.wide {
+    width: 96vw;
+  }
+  .tree {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #bridge .tree .choice {
+    padding: 6px;
+  }
+  #panel .team {
+    min-height: 35px;
+    margin: 6px 0;
+    padding: 3px;
+  }
+  #panel .team .portrait {
+    width: 31px;
+  }
+  .teams p {
+    font-size: 12px;
+  }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  .mark:has(#modes button:nth-child(4)) #wordmark {
+    width: min(100%, 55vh);
+  }
+  .mark:has(#modes button:nth-child(4)) .subtitle {
+    margin-bottom: 2%;
+  }
+}
+@media (orientation: portrait) {
+  #landing {
+    background: linear-gradient(0deg, #090a20aa, transparent 70%);
+  }
+  .mark {
+    top: 68%;
+    width: min(86%, 56vh);
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .subtitle {
+    font-size: clamp(11px, 3vw, 19px);
+    margin-bottom: 6%;
+  }
+  #modes {
+    gap: 10px;
+  }
+  #bridge #modes button {
+    min-height: 42px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 680px) and (orientation: portrait), (max-width: 530px) {
+  #bridge.strategic {
+    grid-template-areas: "hud" "map" "side" "bar";
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1.35fr) minmax(0, 1fr) auto;
+  }
+  .turn {
+    letter-spacing: 0;
+    font-size: 14px;
+  }
+  .stat {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    font-size: 15px;
+  }
+  #bridge .stat small {
+    width: 100%;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #toolbar {
+    gap: 6px;
+    padding: 7px 6px 10px;
+  }
+  #bridge #toolbar button {
+    padding: 8px 4px;
+    font-size: clamp(11px, 3.35vw, 15px);
+  }
+  #inspector {
+    border-left: 0;
+    border-top: 2px solid var(--stroke);
+  }
+  #inspector .objective {
+    display: inline;
+    margin-left: 12px;
+    border: 0;
+  }
+  #bridge .kicker {
+    display: inline;
+    font-size: 11px;
+  }
+  #inspector h3 {
+    margin: 8px auto 2px;
+  }
+  #inspector .project {
+    display: inline-flex;
+    width: 49%;
+    min-height: 64px;
+    vertical-align: top;
+  }
+  #inspector .project:nth-of-type(odd) {
+    margin-right: 2%;
+  }
+  #bridge .project {
+    padding: 6px 34px 6px 7px;
+  }
+  .project span {
+    right: 4px;
+    font-size: 12px;
+  }
+  #bridge .team {
+    font-size: 12px;
+    gap: 6px;
+    padding: 4px;
+  }
+  .teams,
+  .tree {
+    gap: 9px;
+  }
+  #panel .team .portrait {
+    width: 31px;
+  }
+  .teams p {
+    font-size: 13px;
+  }
+  .broadcast {
+    gap: 10px;
+  }
+}

@@ -1,3 +1,5 @@
+import type { Faction } from "./sector";
+
 // Sprites are painted once at native pixel resolution.
 export function surface(w: number, h: number) {
   const canvas = document.createElement("canvas");
@@ -163,6 +165,7 @@ const paint = [
   "160c23 381b3c 583157 92537d db96a3 fff2dc b02152 f43859 ff784e ffdc84",
   "110f2a 262047 403a6b 7371a1 c5bade ffffff 5731c4 9355ff d895ff fff3ff",
   "171127 352044 614367 986079 eab1a1 fff8ea de570f ff9723 ffd64d fffff5",
+  "100517 2e102c 4e123a 8d1741 be2048 e05d6a ee1443 ff3754 ff9276 ffeabc",
 ].map((row) => row.split(" ").map((color) => "#" + color));
 
 // Each row is reflected across the hull's centerline.
@@ -192,28 +195,126 @@ const patterns = [
   ],
   ["...33..77..33", "..3554.99.4553", "..366644444663", "..344555555443", "77442567776524477", "99553678987635599", "77442567776524477"],
 ];
-export function craft(model: number, team: number) {
-  const rows = patterns[model]!;
+const foundry = [
+  ["..456..77", ".87362.88733", ".87655676774", "447633344", "9767788577", "98544673555"],
+  [
+    ".3344455....76",
+    ".5887676...78833",
+    ".73366334445776888",
+    "8877334334677788832",
+    "977333655431666754",
+    "..457767655567744335551",
+    "..267766688877766444433",
+  ],
+  [
+    "........33............88",
+    "..45544333.....777...8876543",
+    "..477743333..3377734457788833",
+    "88776677774444545466776997766",
+    "997433667732224437663476677331",
+    "88766443212221233214466777343",
+    "..3355555455.....44432333556",
+    ".366777763344444555437777655443",
+    ".476677775433337877776666737774433",
+    "9773364443122257979998444333232333",
+    "9983446677776578889987443344466776",
+  ],
+  ["..86...33...68", "..76...46...67", ".57844488444875", ".77667377376677", "45676655555667654", "84433769896733448", "88766678987666788"],
+];
+const prisms = [
+  [".......8", ".....878", "...8776", "..8766", "88767698", "99769898766"],
+  [
+    "...............88",
+    "...........887776",
+    "......88877666",
+    "...98776334",
+    ".8877654366788",
+    "98776678987667788",
+    "..8877899987666677788",
+  ],
+  [
+    ".....................888877",
+    "................888877776",
+    "...........888877766663",
+    ".......88877766666443",
+    "...988777663334554",
+    ".9987766678888766",
+    "...87766678899887766....877766",
+    "....87634367777888887777776",
+    ".9987766677788877666677777788",
+    "9877767778999988777766677888877",
+    ".87766678899999887666666677778888",
+  ],
+  [".......887", ".87...79887...78", ".878.6789767.878", "..7767678767677", "..8766777776678", ".987678898876789", "87767889998876778"],
+];
+const brood = [
+  [".......8766", "....38763", "..53663", "73231466778", "9762279642", ".363178776"],
+  [
+    "............4867",
+    ".........436763",
+    "...5432336762....8874",
+    "..76763566222226773",
+    "8876224376645663",
+    "...324327789763",
+    ".54322237768986664",
+  ],
+  [
+    "..................3667986",
+    "..............3667666",
+    "..........35676623...........87763",
+    "88763466364662322.......35776663",
+    "9987665422322366666666776663",
+    "8876223212234567622233",
+    "...132212676233233666667776",
+    ".476622126366222233466663",
+    "..231116222233666789763556667",
+    "7862223221222367899987666333",
+    "9976334622223667899998766666778",
+  ],
+  ["..86.........68", "...773.....377", "....766666667", ".677622322226776", "..8732678762378", "..4367899987634", "87666689998666678"],
+];
+function paintCraft(rows: string[], team: number) {
   const g = surface(Math.max(...rows.map((s) => s.length)) + 2, rows.length * 2 + 1);
   const colors = paint[team]!;
   for (const outline of [true, false]) {
     rows.forEach((row, y) =>
       [...row].forEach((value, x) => {
         if (value === ".") return;
-        for (const iy of [y + 1, rows.length * 2 - 1 - y]) {
+        const bottom = rows.length * 2 - 1 - y;
+        // The salvagers bolt a different wing to each side.
+        const shift = foundry.includes(rows) && y < rows.length - 2 ? Math.min(3, rows.length - 2 - y, g.canvas.width - 2 - row.length) : 0;
+        for (const iy of [y + 1, bottom]) {
           g.fillStyle = colors[outline ? 0 : Number(value)]!;
           const size = outline ? 3 : 1;
-          g.fillRect(x + 1 - (outline ? 1 : 0), iy - (outline ? 1 : 0), size, size);
+          g.fillRect(x + 1 - (outline ? 1 : 0) + (iy === bottom ? shift : 0), iy - (outline ? 1 : 0), size, size);
         }
       }),
     );
   }
   return g.canvas;
 }
-export const vessels = [0, 1].map((side) => [0, 1, 2, 3].map((h) => craft(h, side)));
-function station(level: number, step: number) {
+export function craft(model: number, team: number) {
+  return paintCraft(patterns[model]!, team);
+}
+const hulls = [patterns, patterns, prisms, foundry, brood];
+export const vessels = hulls.map((models, team) => models.map((rows) => paintCraft(rows, team)));
+export const livery = { terran: 0, veyra: 2, scrap: 3, hollow: 4 };
+const mirrors = new Map<number, HTMLCanvasElement[]>();
+export function opponentCraft(team: number) {
+  if (team === 0) return vessels[1]!;
+  const cached = mirrors.get(team);
+  if (cached) return cached;
+  const fleet = hulls[team]!.map((rows) => paintCraft(rows, team === 4 ? 0 : 1));
+  mirrors.set(team, fleet);
+  return fleet;
+}
+export function craftFor(model: number, faction: Faction) {
+  return vessels[livery[faction]]![model]!;
+}
+function station(team: number, level: number, step: number) {
   const g = surface(31, 31);
-  const tower = vessels[0]![3]!;
+  const tower = vessels[team]![3]!;
+  const palette = paint[team]!;
   const panels = level === 1 ? step : 6;
   const inset = 6 - panels;
   if (level === 2) {
@@ -221,7 +322,7 @@ function station(level: number, step: number) {
       for (let x = -14; x <= 14; x++) {
         const r = Math.hypot(x, y);
         if (r < 10 || r > 14 || Math.min(Math.abs(x), Math.abs(y)) > 1 + step * 1.5) continue;
-        g.fillStyle = r < 11 || r > 13 ? "#070e24" : r < 12 ? "#1366be" : "#4dffff";
+        g.fillStyle = palette[r < 11 || r > 13 ? 0 : r < 12 ? 6 : 8]!;
         g.fillRect(15 + x, 15 + y, 1, 1);
       }
     for (const x of [-1, 1])
@@ -236,7 +337,15 @@ function station(level: number, step: number) {
   g.drawImage(tower, inset, 0, tower.width - 2 * inset, tower.height, 6 + inset, 8, tower.width - 2 * inset, tower.height);
   return g.canvas;
 }
-export const stationFrames = [1, 2].map((level) => Array.from({ length: 7 }, (_, step) => station(level, step)));
+const stationFrames = new Map<number, HTMLCanvasElement>();
+export function stationFrame(team: number, level: number, step: number) {
+  const id = (team * 2 + level) * 7 + step;
+  const cached = stationFrames.get(id);
+  if (cached) return cached;
+  const frame = station(team, level, step);
+  stationFrames.set(id, frame);
+  return frame;
+}
 
 function citadel(side: number) {
   const g = surface(65, 65);
@@ -257,6 +366,36 @@ function citadel(side: number) {
   disc(21, 1);
   for (let i = 0; i < 4; i++) {
     g.rotate(Math.PI / 2);
+    if (side === 2) {
+      for (let y = -31; y < -12; y++) {
+        const w = Math.round((31 + y) * 0.53);
+        box(-w - 1, y, w * 2 + 3, 1, 0);
+        box(-w, y, w * 2 + 1, 1, 7);
+        box(-w, y, w + 1, 1, 8);
+      }
+      box(-1, -26, 3, 11, 5);
+      continue;
+    }
+    if (side === 4) {
+      for (let y = -31; y < -13; y++) {
+        const x = Math.round(Math.sin((y + 27) * 0.23) * 6);
+        const w = Math.round((31 + y) * 0.36);
+        box(x - w - 1, y, 2 * w + 3, 1, 0);
+        box(x - w, y, 2 * w + 1, 1, 3);
+        box(x - w, y, w + 1, 1, 6);
+        box(x - w, y, 1, 1, 8);
+      }
+      continue;
+    }
+    if (side === 3) {
+      const shift = i % 2 ? 3 : -5;
+      box(-10 + shift, -29, 21, 17, 0);
+      box(-9 + shift, -28, 19, 14, 2);
+      box(-9 + shift, -28, 19, 4, 7);
+      for (let x = -7; x < 10; x += 5) box(x + shift, -26, 2, 7, 8);
+      box(-10 + shift, -20, 21, 4, 3);
+      continue;
+    }
     box(-3, -31, 7, 24, 0);
     box(-2, -30, 5, 16, 3);
     box(-1, -30, 3, 9, 7);
@@ -294,4 +433,4 @@ function citadel(side: number) {
   box(-1, -7, 2, 15, 9);
   return g.canvas;
 }
-export const cores = [citadel(0), citadel(1)];
+export const cores = paint.map((_, side) => citadel(side));

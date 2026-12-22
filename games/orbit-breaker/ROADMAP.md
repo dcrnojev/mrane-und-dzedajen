@@ -1,57 +1,71 @@
 # Orbit Breaker roadmap
 
-Orbit Breaker currently has one route, six sites and three ship classes. Keep the top-down board, bold silhouettes
-and bright faction colors of the pixel art as the visual reference. The items below are proposals in priority order.
+## The Noctis Signal
 
-## 1. Graphics and small details
+The campaign starts with three Terran systems and the defense of Kestrel. Two movement orders refresh each turn.
+Supplies pay for fleets, refineries, labs, bastions and diplomacy. Research unlocks permanent technology.
+Battle credits reset to 240 at deployment. Skirmish offers all four factions on either side with the full fleet available.
 
-- [ ] **Try one 3D ship.** Export a Blender dreadnought from `assets-src/` to `assets/` as a GLB. Compare a top-down
-      orthographic render with the sprite at actual play size before modeling the rest of the fleet. Keep movement,
-      targeting and damage in `src/battle.ts`.
+- Start with fighters and two controlled sites. Frigates arrive after Kestrel even if the colony falls.
+  After that, each victory grants one promotion. Claiming empty systems never skips a ship tier.
+- Move ships past neutral sites to secure them for the rest of the battle. The hostile moon also requires its fort to fall.
+  Gold sites grant +3 damage per station level. Every site still costs credits to build.
+- The Hollow arrives on turn six. Take Noctis, eliminate the Hollow and hold seven systems to win.
+  Losing the last Union system ends the campaign.
+- Autosaves and one manual checkpoint live in this browser. Reloading a battle returns to its deployment briefing.
+  The command menu on the map includes saving, audio and campaign instructions.
 
-## 2. Sound effects and music
+## Where to tune the game
 
-- [ ] **Make actions distinguishable by ear.** Expand the current `ping` sounds in `src/main.ts` into separate cues
-      for launches, station upgrades, impacts and core warnings. Limit overlapping hits so a fighter swarm stays
-      comfortable to listen to at 2×.
-- [ ] **Score the first battle.** Start with a quiet planning loop and add percussion when fleets meet. Give the
-      dreadnought's launch motif a place in the score and write separate victory and defeat endings.
-- [ ] **Mix and test.** Give music and effects separate volume controls. Check pause, restart and tab switching for
-      overlapping loops. Keep music at its original tempo when battle speed changes.
+| Area                                                          | Source                                                                                        |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Systems, factions, promotions and technology descriptions     | [sector.ts](src/sector.ts)                                                                    |
+| Territory, research costs, AI orders and mission difficulty   | [campaign.ts](src/campaign.ts) and [sector.ts](src/sector.ts)                                 |
+| Dialogue, rewards and endings                                 | [story.ts](src/story.ts)                                                                      |
+| Ship stats, research effects, station control and wave pacing | [battle.ts](src/battle.ts)                                                                    |
+| Ship silhouettes, colors and battle effects                   | [art.ts](src/art.ts) and [board.ts](src/board.ts)                                             |
+| Chart, title and commander sprites                            | [galaxy.ts](src/galaxy.ts), [display.ts](src/display.ts) and [portraits.ts](src/portraits.ts) |
+| Faction themes, battle music and effects                      | [score.ts](src/score.ts) and [audio.ts](src/audio.ts)                                         |
 
-## 3. Levels and campaign
+Run the simulation tests from the repository root.
 
-- [ ] **Make the current board level one.** Move route points, core positions, sites and hostile ownership into
-      level data. Replace the fixed `sites[5]` reference in `src/battle.ts`. Replay the original siege to check parity.
-- [ ] **Build a three-level campaign.** Follow the opening siege with an asteroid belt where a convoy needs an
-      escort, then a boss encounter against a moving carrier. Give each system its own sky, music and objective.
-- [ ] **Add a star map.** Show the next objective, remember completed levels locally and let players replay a
-      favorite battle. Test a retry after defeat and a return visit after closing the tab.
+```sh
+node --test games/orbit-breaker/tests/*.test.mjs
+```
+
+## Remaining proposals
+
+### Graphics and audio
+
+- [ ] **Review the pixel art at play size.** Check fleet recognition, shield links, damage cues and orbital strikes in a busy battle.
+- [ ] **Listen on a phone.** Check the balance of faction themes, warnings and overlapping impacts at both speeds.
+
+### Levels and campaign
+
+- [ ] **Add different battle layouts.** Move route points, core positions and sites into level data. Replace the fixed
+      `sites[5]` reference in `src/battle.ts`. Replay the opening siege to check parity.
+- [ ] **Try a convoy mission.** Escort a mining convoy through an asteroid belt. Give the mission its own sky and objective.
 - [ ] **Try a branching route.** Offer a short path past a hostile station and a longer detour. Preview the route
       before launch. Test targeting at the split and spacing where the fleets merge.
 
-## 4. Factions
+### Factions
 
-- [ ] **Introduce one rival fleet.** Try asteroid salvagers with patchwork hulls, mismatched engines and a rattling
-      launch sound. Let them reclaim wreckage for credits. Make their ships recognizable even without team colors.
-- [ ] **Give the next rival a different rhythm.** Try a convoy of crescent-shaped ships that share shields when
-      close together. Introduce the ability in a small encounter before the player faces a full formation.
-- [ ] **Play both sides.** Test each faction on the opening map before adding more. Check that its signature ability
-      changes which ships players buy and which sites they claim first.
+- [ ] **Play both sides.** Compare human openings for all four factions. Check how each signature ability changes
+      which ships players buy and which sites they claim first.
 
-## 5. World-building and humor
+### World-building and humor
 
 - [ ] **Name the places players fight over.** Give each system a commander, a short briefing and one memorable
       detail. The mining guild might insist its shattered moon is still under warranty.
 - [ ] **Let commanders react.** Write short lines for the first capture, a boss arrival and a narrow win. Keep
       callouts away from the flight path and skip repeat briefings on retry.
 
-## 6. Gameplay depth
+### Gameplay depth
 
 - [ ] **Preview the next wave.** Extract the fleet selection from `Battle.nextWave` in `src/battle.ts`. Use the same
       function for spawning and for a small preview beside the timer in `src/main.ts`. Show the first wave during
       planning so players know what their opening credits need to cover.
-- [ ] **Compare three openings.** Try an early dreadnought, two asteroid stations with escorts, and a fighter rush.
+- [ ] **Compare three openings.** Try a dreadnought, an asteroid station with escorts, and a fighter rush in Skirmish.
       Record the time the hostile moon falls, remaining core health and the final wave. Check for fleets stuck out
       of range before changing prices or damage.
 - [ ] **Give the second level a choice.** Try a refinery for extra income or a battery for stronger defense. Keep
@@ -64,7 +78,7 @@ and bright faction colors of the pixel art as the visual reference. The items be
 - [ ] **Try a fleet boost.** Give the player one short burst of speed per wave to help escorts catch a dreadnought.
       Measure duration in battle time so pause and 2× speed work consistently.
 
-## 7. Cooperative play and multiplayer
+### Cooperative play and multiplayer
 
 - [ ] **Start with local co-op.** Let one player build stations while the other launches ships. Test whether a
       shared credit pool creates fun arguments or leaves one player waiting.

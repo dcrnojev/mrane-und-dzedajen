@@ -20,9 +20,12 @@ body {
     bold 16px "Trebuchet MS",
     Arial,
     sans-serif;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
+}
+#tactical {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   user-select: none;
 }
 button,
@@ -158,6 +161,25 @@ nav {
   color: var(--dim);
   min-width: 5ch;
 }
+#strike {
+  background: #4b2659;
+  color: #ffd480;
+  padding: 7px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  min-width: 5ch;
+}
+#strike:disabled {
+  color: var(--dim);
+}
+#withdraw {
+  display: block;
+  margin: 18px auto 0;
+  color: #ff9ea9;
+}
+#briefing:empty {
+  display: none;
+}
 #sound.muted {
   color: #9095bc;
 }
@@ -260,6 +282,27 @@ main {
   padding: 0.32em;
   font-size: 0.92em;
 }
+.neutral .badge {
+  color: #c7c7ed;
+  border-color: #61618c;
+  font-size: 0.88em;
+}
+#reinforcements {
+  flex: 0.8;
+  font:
+    bold clamp(11px, 1.25vw, 18px) Consolas,
+    monospace;
+  color: var(--dim);
+  text-align: center;
+}
+#reinforcements b {
+  display: block;
+  color: var(--cyan);
+  margin-top: 4px;
+}
+#fleet:has(.ship[hidden]) .ship canvas {
+  max-width: 90px;
+}
 .enemy {
   cursor: help;
 }
@@ -282,7 +325,7 @@ main {
   width: max-content;
 }
 #tip {
-  bottom: 2.6%;
+  bottom: 1%;
   color: #e2e1ff;
 }
 #toast {
@@ -537,6 +580,18 @@ button:active {
     border-width: 1px;
   }
 }
+@media (max-width: 450px) {
+  #tactical .stats {
+    font-size: 12px;
+  }
+  #strike {
+    font-size: 12px;
+    padding: 6px 3px;
+  }
+  #tactical:has(#strike:not([hidden])) #time {
+    display: none;
+  }
+}
 @media (max-width: 635px) {
   h1 {
     display: none;
@@ -593,6 +648,12 @@ button:active {
   }
 }
 
+@container (aspect-ratio >= 1.23) and (height < 350px) {
+  #tip {
+    left: 16%;
+    max-width: 28%;
+  }
+}
 [hidden] {
   display: none !important;
 }
