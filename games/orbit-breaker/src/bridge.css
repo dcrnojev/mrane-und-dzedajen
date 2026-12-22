@@ -222,7 +222,9 @@
 }
 #toolbar {
   grid-area: bar;
+  z-index: 1;
   border-top: 2px solid var(--stroke);
+  padding-bottom: calc(12px + var(--nav-bottom, 0px));
   gap: 10px;
 }
 #toolbar button {
@@ -237,6 +239,7 @@
   background: linear-gradient(150deg, #1d2044, #10132b 70%);
   border-left: 2px solid var(--stroke);
   padding: var(--pad);
+  padding-bottom: calc(var(--pad) + var(--nav-bottom, 0px));
   scrollbar-width: thin;
 }
 #bridge .kicker {
@@ -486,6 +489,12 @@
     padding: 7px 10px 9px;
     gap: 7px;
   }
+  #toolbar {
+    padding-bottom: calc(9px + var(--nav-bottom, 0px));
+  }
+  #bridge #toolbar button {
+    min-height: 42px;
+  }
   #bridge button {
     min-height: 34px;
     padding: 7px 9px;
@@ -628,9 +637,9 @@
 }
 @media (max-width: 680px) and (orientation: portrait), (max-width: 530px) {
   #bridge.strategic {
-    grid-template-areas: "hud" "map" "side" "bar";
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1.35fr) minmax(0, 1fr) auto;
+    grid-template-areas: "hud" "map" "bar" "side";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1.35fr) auto minmax(0, 1fr);
   }
   .turn {
     letter-spacing: 0;

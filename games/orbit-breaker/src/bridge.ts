@@ -867,6 +867,7 @@ export class Bridge {
     const c = this.state;
     this.window("Command");
     const checkpoint = load("checkpoint");
+    if (!c.rank && c.encounter) panel.append(button("Start training ›", () => this.deploy(), "primary"));
     panel.append(button("Flight log", () => this.journal()));
     if (this.guideFocus !== undefined)
       panel.append(element("p", "Follow Mara’s instructions and use the bright button below the map when you’re ready."));
