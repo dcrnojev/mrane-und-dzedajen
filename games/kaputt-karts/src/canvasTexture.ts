@@ -1,7 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import type { SurfaceColors } from "./tracks";
 
-export function canvasTexture(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): CanvasTexture {
+export function paintCanvas(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -9,7 +9,11 @@ export function canvasTexture(width: number, height: number, draw: (context: Can
 
   if (context) draw(context);
 
-  const texture = new CanvasTexture(canvas);
+  return canvas;
+}
+
+export function canvasTexture(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void): CanvasTexture {
+  const texture = new CanvasTexture(paintCanvas(width, height, draw));
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }

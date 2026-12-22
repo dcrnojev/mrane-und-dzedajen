@@ -1,4 +1,5 @@
 import "./speedLines.css";
+import type { WebGLRenderer } from "three";
 
 export interface SpeedLines {
   /** Fades the streaks in while `active` and out after; call once per frame. */
@@ -11,21 +12,11 @@ const fadeInRate = 4;
 const fadeOutRate = 2.5;
 
 /** Streaks rushing out from the middle of the screen, drawn on a 2D canvas over the game. */
-export function createSpeedLines(): SpeedLines {
+export function createSpeedLines(renderer: WebGLRenderer): SpeedLines {
   const canvas = document.createElement("canvas");
   canvas.className = "kk-speed-lines";
   document.body.appendChild(canvas);
   const context = canvas.getContext("2d");
-  let pixelRatio = 1;
-
-  const resize = () => {
-    pixelRatio = Math.min(window.devicePixelRatio, 2);
-    canvas.width = window.innerWidth * pixelRatio;
-    canvas.height = window.innerHeight * pixelRatio;
-  };
-
-  resize();
-  window.addEventListener("resize", resize);
 
   let strength = 0;
   let secondsSinceDraw = redrawSeconds;
@@ -48,7 +39,10 @@ export function createSpeedLines(): SpeedLines {
       if (secondsSinceDraw < redrawSeconds) return;
 
       secondsSinceDraw = 0;
-      drawStreaks(context, canvas.width, canvas.height, pixelRatio, strength);
+      const { width, height } = renderer.domElement;
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      drawStreaks(context, width, height, renderer.getPixelRatio(), strength);
     },
   };
 }

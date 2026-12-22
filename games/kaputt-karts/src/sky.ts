@@ -12,7 +12,7 @@ import {
   type ColorRepresentation,
   type WebGLRenderer,
 } from "three";
-import { canvasTexture } from "./canvasTexture";
+import { canvasTexture, paintCanvas } from "./canvasTexture";
 import { seededRandom } from "./seededRandom";
 
 export interface SkyColors {
@@ -21,7 +21,7 @@ export interface SkyColors {
   /** Bounce light from below, and what glossy paint reflects under the horizon. */
   ground: ColorRepresentation;
   sunGlow?: ColorRepresentation;
-  coastalClouds?: boolean;
+  cloudScale?: number;
 }
 
 export interface SkyFog {
@@ -45,7 +45,7 @@ export function createSky(scene: Scene, renderer: WebGLRenderer, colors: SkyColo
   scene.fog = new Fog(fog.color, fog.near, fog.far);
   scene.add(new HemisphereLight("#ffffff", colors.ground, hemisphereIntensity));
 
-  const reflectedSkyMaterial = skyMaterial({ ...colors, coastalClouds: false }, colors.ground, sunDirection);
+  const reflectedSkyMaterial = skyMaterial({ ...colors, cloudScale: 0 }, colors.ground, sunDirection);
   const reflectedSky = new Scene().add(new Mesh(domeGeometry, reflectedSkyMaterial));
   const environmentGenerator = new PMREMGenerator(renderer);
   scene.environment = environmentGenerator.fromScene(reflectedSky).texture;
@@ -58,9 +58,9 @@ function skyMaterial(colors: SkyColors, belowHorizon: ColorRepresentation, sunDi
   return new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
-    defines: colors.coastalClouds ? { COAST: 1 } : {},
+    defines: colors.cloudScale ? { COAST: 1 } : {},
     uniforms: {
-      cloudLayer: { value: colors.coastalClouds ? cloudLayer() : null },
+      cloudLayer: { value: colors.cloudScale ? cloudLayer(colors.cloudScale) : null },
       topColor: { value: new Color(colors.top) },
       horizonColor: { value: new Color(colors.horizon) },
       belowHorizonColor: { value: new Color(belowHorizon) },
@@ -109,9 +109,12 @@ function skyMaterial(colors: SkyColors, belowHorizon: ColorRepresentation, sunDi
 }
 
 /** Paint soft sunlit edges once, then sample the panorama by viewing direction. */
-function cloudLayer() {
+function cloudLayer(resolution: number) {
   const random = seededRandom(407);
-  const puffs = canvasTexture(4096, 384, (ctx) => {
+  const width = 4096 * resolution;
+  const height = 384 * resolution;
+  const panorama = paintCanvas(width, height, (ctx) => {
+    ctx.scale(resolution, resolution);
     for (let i = 0; i < 36; i++) {
       const x = ((i + 0.5) * 4096) / 36;
       const y = 357 - random() ** 2 * 240;
@@ -140,9 +143,11 @@ function cloudLayer() {
       }
     }
   });
-  // Blur once: Chrome allocates a full-size layer for every fill drawn with a filter.
-  return canvasTexture(4096, 384, (ctx) => {
-    ctx.filter = "blur(1px)";
-    ctx.drawImage(puffs.image, 0, 0);
+  // Filtering each puff can require a full-size temporary surface for every fill.
+  const texture = canvasTexture(width, height, (ctx) => {
+    ctx.filter = `blur(${resolution}px)`;
+    ctx.drawImage(panorama, 0, 0);
   });
+  panorama.width = 0;
+  return texture;
 }

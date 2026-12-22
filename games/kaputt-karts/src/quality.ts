@@ -5,14 +5,16 @@ export const qualityLevels: readonly Quality[] = ["low", "medium", "high"];
 export interface QualitySettings {
   bloom: boolean;
   maxPixelRatio: number;
+  /** The cloud panorama is generated once when the track loads. */
+  cloudScale: number;
   /** `null` turns shadows off. */
   shadowMapSize: number | null;
 }
 
 export const qualitySettings: Record<Quality, QualitySettings> = {
-  low: { bloom: false, maxPixelRatio: 1, shadowMapSize: null },
-  medium: { bloom: true, maxPixelRatio: 1.5, shadowMapSize: 1024 },
-  high: { bloom: true, maxPixelRatio: 2, shadowMapSize: 2048 },
+  low: { bloom: false, maxPixelRatio: 1, cloudScale: 0.5, shadowMapSize: null },
+  medium: { bloom: true, maxPixelRatio: 1.5, cloudScale: 1, shadowMapSize: 1024 },
+  high: { bloom: true, maxPixelRatio: 2, cloudScale: 1, shadowMapSize: 2048 },
 };
 
 const storageKey = "kaputt-karts.quality";

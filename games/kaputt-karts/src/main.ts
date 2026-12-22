@@ -27,7 +27,7 @@ import { buildKartModel, loadRoadster } from "./kartModel";
 import { createKartWatch } from "./kartWatch";
 import type { MusicPhase } from "./music";
 import { createPauseMenu } from "./pause";
-import { qualityLevels } from "./quality";
+import { loadQuality, qualityLevels, qualitySettings } from "./quality";
 import { createRendering } from "./rendering";
 import { createScenery } from "./scenery";
 import { createSky } from "./sky";
@@ -80,14 +80,16 @@ const roster: (KartSetup & { skill: number })[] = [
   },
 ];
 
-const stage = createStage();
+const initialQuality = loadQuality();
+const initialSettings = qualitySettings[initialQuality];
+const stage = createStage(document.body, initialSettings.maxPixelRatio);
 stage.camera.far = 1200;
 stage.camera.updateProjectionMatrix();
 
 const keyboard = createKeyboard();
 const sounds = createSounds();
 const pauseMenu = createPauseMenu();
-const speedLines = createSpeedLines();
+const speedLines = createSpeedLines(stage.renderer);
 addMenuLink();
 const hasTouch = matchMedia("(any-pointer: coarse)").matches;
 if (!hasTouch) addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
@@ -104,7 +106,7 @@ createSky(
     horizon: theme.sky.horizon,
     ground: theme.lightGroundColor,
     sunGlow: "#fff2cc",
-    coastalClouds: riviera,
+    cloudScale: riviera ? initialSettings.cloudScale : 0,
   },
   theme.fog,
   sunOffset,
@@ -124,7 +126,7 @@ Object.assign(sun.shadow.camera, {
   far: 200,
 });
 stage.scene.add(sun, sun.target);
-const rendering = createRendering(stage, sun, riviera ? 0.23 : undefined);
+const rendering = createRendering(stage, sun, initialQuality, riviera ? 0.23 : undefined);
 
 const graphicsLabel = () => `Graphics: ${rendering.getQuality()}`;
 pauseMenu.addButton(graphicsLabel(), (button) => {

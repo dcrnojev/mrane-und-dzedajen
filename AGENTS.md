@@ -40,6 +40,18 @@ for the layout and commands; this file holds the rules.
   licenses that allow redistribution in a public repo (CC0, CC BY, MIT and similar). No ripped assets from commercial
   games.
 
+## Game performance
+
+- **Optimize code and assets for target devices.** Compare load time, frame time, CPU and GPU work, and peak and
+  sustained memory use in the same scene. Preserve gameplay cues and readability.
+- Weigh measured gains against what players notice at play size and in motion. Favor substantial gains when the
+  visual difference is minor. When full fidelity is essential, explain why and still optimize the implementation.
+- Design for reliable startup and smooth play on lower-resource phones. Keep source masters intact.
+- Check both download size and peak memory. Include decoded assets, temporary canvases, textures and render
+  targets. Apply quality limits before allocation, reuse static work and release resources when effects turn off.
+- For changes that affect loading or rendering, follow the mobile checks in `README.md`. Compare the affected
+  scene before and after and distinguish browser emulation from results on a physical phone.
+
 ## Code conventions
 
 - TypeScript strict; no `any`, no `@ts-ignore`. Fix the type instead.

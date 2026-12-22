@@ -55,6 +55,15 @@ export function createHud(track: Track, kartCount: number): Hud {
   // Turned half round so the start straight runs along the top of the map.
   const toMap = (x: number, z: number): [number, number] => [minimapSize - 12 - (x - minX) * scale, minimapSize - 12 - (z - minZ) * scale];
 
+  const outline = new Path2D();
+  const [startX, startY] = toMap(track.samples[0]!.point.x, track.samples[0]!.point.z);
+  outline.moveTo(startX, startY);
+  for (let i = 1; i < track.sampleCount; i++) {
+    const { point } = track.samples[i]!;
+    outline.lineTo(...toMap(point.x, point.z));
+  }
+  outline.closePath();
+
   let shownFinishers = -1;
 
   return {
@@ -63,17 +72,8 @@ export function createHud(track: Track, kartCount: number): Hud {
       context.lineWidth = 7;
       context.lineJoin = "round";
       context.strokeStyle = "rgb(255 255 255 / 85%)";
-      context.beginPath();
-      track.samples.forEach((sample, index) => {
-        const [x, y] = toMap(sample.point.x, sample.point.z);
+      context.stroke(outline);
 
-        if (index === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      });
-      context.closePath();
-      context.stroke();
-
-      const [startX, startY] = toMap(track.samples[0]!.point.x, track.samples[0]!.point.z);
       context.fillStyle = "#111111";
       context.fillRect(startX - 4, startY - 4, 8, 8);
 

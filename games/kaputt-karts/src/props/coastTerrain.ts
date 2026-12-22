@@ -1,4 +1,5 @@
 import {
+  Box3,
   Color,
   DodecahedronGeometry,
   Float32BufferAttribute,
@@ -41,18 +42,36 @@ export function createIsland(track: Track): Island {
   const distance = new Float32Array(position.count);
   const noise = new ImprovedNoise();
 
+  const sections = [];
+  const sectionSize = 32;
+  for (let first = 0; first < track.sampleCount; first += sectionSize) {
+    const samples = track.samples.slice(first, first + sectionSize);
+    const bounds = new Box3().setFromPoints(samples.map(({ point }) => point));
+    sections.push({ bounds, samples });
+  }
+
+  let nearest = track.samples[0]!.point;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const z = position.getZ(i);
+    // The previous vertex's nearest sample gives an upper bound. Keep ties in track order to preserve the sign.
+    const limit = (x - nearest.x) ** 2 + (z - nearest.z) ** 2;
     let shortest = Infinity;
     let side = 0;
-    for (const { point, right } of track.samples) {
-      const dx = x - point.x;
-      const dz = z - point.z;
-      const squared = dx * dx + dz * dz;
-      if (squared >= shortest) continue;
-      shortest = squared;
-      side = Math.sign(dx * right.x + dz * right.z);
+    for (const { bounds, samples } of sections) {
+      const gapX = Math.max(bounds.min.x - x, 0, x - bounds.max.x);
+      const gapZ = Math.max(bounds.min.z - z, 0, z - bounds.max.z);
+      if (gapX * gapX + gapZ * gapZ > limit) continue;
+
+      for (const { point, right } of samples) {
+        const dx = x - point.x;
+        const dz = z - point.z;
+        const squared = dx * dx + dz * dz;
+        if (squared >= shortest) continue;
+        nearest = point;
+        shortest = squared;
+        side = Math.sign(dx * right.x + dz * right.z);
+      }
     }
     const d = Math.sqrt(shortest) * side;
     distance[i] = d;

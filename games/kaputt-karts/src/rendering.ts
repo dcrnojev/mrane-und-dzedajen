@@ -4,7 +4,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Stage } from "#shared/engine/stage";
-import { loadQuality, qualitySettings, saveQuality, type Quality, type QualitySettings } from "./quality";
+import { qualitySettings, saveQuality, type Quality, type QualitySettings } from "./quality";
 
 export interface Rendering {
   getQuality(): Quality;
@@ -33,14 +33,7 @@ const brightestChannelHighPassShader = /* glsl */ `
   }
 `;
 
-/** Tone mapping, bloom and the quality level that decides how much of it runs. */
-export function createRendering(stage: Stage, sun: DirectionalLight, strength = bloomStrength): Rendering {
-  const { camera, renderer, scene } = stage;
-  // Keeps hues and saturation where ACES and AgX turn the sky grey-blue and paint pastel.
-  renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = exposure;
-  renderer.shadowMap.enabled = true;
-
+function createComposer({ camera, renderer, scene }: Stage, strength: number): EffectComposer {
   const size = renderer.getSize(new Vector2());
   const composer = new EffectComposer(
     renderer,
@@ -54,29 +47,51 @@ export function createRendering(stage: Stage, sun: DirectionalLight, strength = 
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  stage.onResize((width, height) => composer.setSize(width, height));
+  return composer;
+}
 
-  let quality = loadQuality();
+/** Tone mapping, bloom and the quality level that decides how much of it runs. */
+export function createRendering(stage: Stage, sun: DirectionalLight, initialQuality: Quality, strength = bloomStrength): Rendering {
+  const { camera, renderer, scene } = stage;
+  // Keeps hues and saturation where ACES and AgX turn the sky grey-blue and paint pastel.
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = exposure;
+  renderer.shadowMap.enabled = true;
+
+  let composer: EffectComposer | undefined;
+  stage.onResize((width, height) => composer?.setSize(width, height));
+  let quality = initialQuality;
   applyQuality(qualitySettings[quality]);
 
   function applyQuality(settings: QualitySettings): void {
     const pixelRatio = Math.min(window.devicePixelRatio, settings.maxPixelRatio);
-    renderer.setPixelRatio(pixelRatio);
-    composer.setPixelRatio(pixelRatio);
+    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+    if (settings.bloom) {
+      composer ??= createComposer(stage, strength);
+      composer.setPixelRatio(pixelRatio);
+    } else if (composer) {
+      for (const pass of composer.passes) {
+        // UnrealBloomPass.dispose leaves its high-pass shader allocated.
+        if (pass instanceof UnrealBloomPass) pass.materialHighPassFilter.dispose();
+        pass.dispose();
+      }
+      composer.dispose();
+      composer = undefined;
+    }
 
     sun.castShadow = settings.shadowMapSize !== null;
 
-    if (settings.shadowMapSize === null || sun.shadow.mapSize.x === settings.shadowMapSize) return;
+    if (sun.shadow.mapSize.x === settings.shadowMapSize) return;
 
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
-    sun.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
+    if (settings.shadowMapSize !== null) sun.shadow.mapSize.set(settings.shadowMapSize, settings.shadowMapSize);
   }
 
   return {
     getQuality: () => quality,
     render() {
-      if (qualitySettings[quality].bloom) composer.render();
+      if (composer) composer.render();
       else renderer.render(scene, camera);
     },
     setQuality(next) {

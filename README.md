@@ -50,6 +50,20 @@ The Vite plugin in `scripts/pwa.ts` adds the same manifest to every page and gen
 Use `npm run build` and `npm run preview` to test offline play on localhost. The dev server skips worker registration.
 Close all open game and menu windows to let a downloaded update take over.
 
+## Mobile performance checks
+
+Start with the least powerful phone available. Use a phone-sized browser viewport with a high device pixel
+ratio for repeatable comparisons. A desktop browser cannot establish a phone's memory limit.
+
+1. Compare a fresh load and a repeat load of the same scene. Check time to first playable frame, the size of
+   changed files in `dist/` and the largest allocations during startup. The offline install downloads every game.
+2. Count pixels as well as file bytes. A 4096 × 384 RGBA canvas needs about 6 MiB before temporary copies or
+   GPU textures. Halving both dimensions brings that to 1.5 MiB. Check the first canvas size before the game starts.
+3. Compare frame times during the same busy stretch of play. Check readability, rotate the screen and try
+   pause, resume, quality changes and restart. Watch for lost graphics contexts or memory growth across repeats.
+4. Record the device, browser, viewport, quality and what was measured. For a reported crash, retest the
+   affected device and scene when available and flag any remaining gaps.
+
 ## Models from Blender
 
 - Keep the `.blend` source in the game's `assets-src/` and export to `assets/` as **glTF Binary (`.glb`)**, with

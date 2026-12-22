@@ -12,9 +12,9 @@ export interface Stage {
 const maxDeltaSeconds = 0.1;
 
 /** A full-window three.js renderer, scene and camera that follow the container's size. */
-export function createStage(container: HTMLElement = document.body): Stage {
+export function createStage(container: HTMLElement = document.body, maxPixelRatio = 2): Stage {
   const renderer = new WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();
