@@ -7,17 +7,18 @@ import { createHazards } from "./hazards";
 import { createEffects } from "./effects";
 import { createHud } from "./hud";
 import { createPlayerInput } from "./input";
-import { createItems } from "./items";
+import { createItems, type ItemKind } from "./items";
 import {
   baseTopSpeed,
   createKart,
   forwardSpeed,
   isAirborne,
-  raceProgress,
   resolveKartCollisions,
+  standingsOf,
   startingSlot,
   syncKartModel,
   updateKart,
+  updateSlipstreams,
   type Kart,
   type KartControls,
   type KartSetup,
@@ -89,7 +90,10 @@ const pauseMenu = createPauseMenu();
 const speedLines = createSpeedLines();
 addMenuLink();
 const hasTouch = matchMedia("(any-pointer: coarse)").matches;
-if (!hasTouch) addHint("WASD / arrows: drive · Shift: drift, air trick · Space: item · H: honk · M: mute · Esc: pause · Gamepad works too");
+if (!hasTouch)
+  addHint(
+    "WASD / arrows: drive · Shift: drift, air trick · Space: item · Stay behind a kart: slipstream · H: honk · M: mute · Esc: pause · Gamepad works too",
+  );
 
 const sunOffset = new Vector3(40, 70, 25);
 const [trackDefinition, roadster] = await Promise.all([chooseTrack(), loadRoadster()]);
@@ -145,9 +149,16 @@ const hazards = createHazards(track);
 const scenery = await createScenery(track);
 stage.scene.add(trackMeshes.root, scenery.root, hazards.root);
 
-const items = createItems(stage.scene, track, (event, kart) => {
-  sounds.item(event, kart);
-  effects.item(event, kart);
+const items = createItems(stage.scene, track, {
+  event(event, kart) {
+    sounds.item(event, kart);
+    effects.item(event, kart);
+  },
+  explosion(position) {
+    sounds.explosion(position);
+    effects.explosion(position);
+  },
+  rocketFlying: (position, direction) => effects.rocketFlying(position, direction),
 });
 
 const drivers = new Map<Kart, AiDriver>();
@@ -174,6 +185,10 @@ const idle: KartControls = {
   trick: false,
   useItem: false,
 };
+/** Dev builds only: `?autopilot` lets the AI drive the player's kart, for checking a track by watching it. */
+const autopilot = import.meta.env.DEV && new URLSearchParams(location.search).has("autopilot");
+/** Dev builds only: `?item=laser` (or any item kind) keeps refilling the player's item, for trying one out. */
+const testItem = import.meta.env.DEV ? (new URLSearchParams(location.search).get("item") as ItemKind | null) : null;
 let elapsedSeconds = 0;
 let waitingForStart = true;
 let countdownLeft = countdownSeconds;
@@ -224,9 +239,11 @@ stage.start((deltaSeconds) => {
   for (const kart of karts) {
     const controls = !racing
       ? idle
-      : kart.isPlayer && kart.finishSeconds === null
+      : kart.isPlayer && kart.finishSeconds === null && !autopilot
         ? input.controls
-        : aiControls(kart, drivers.get(kart)!, track, player, elapsedSeconds, deltaSeconds);
+        : aiControls(kart, drivers.get(kart)!, track, player, karts, elapsedSeconds, deltaSeconds);
+
+    if (kart.isPlayer && testItem && racing && !kart.item) kart.item = testItem;
 
     if (controls.useItem && kart.item) items.use(kart);
 
@@ -241,6 +258,12 @@ stage.start((deltaSeconds) => {
   }
 
   resolveKartCollisions(karts);
+
+  for (const kart of updateSlipstreams(racing ? karts : [], deltaSeconds)) {
+    sounds.item("slingshot", kart);
+    effects.item("slingshot", kart);
+  }
+
   items.update(karts, elapsedSeconds);
   hazards.update(karts, elapsedSeconds);
   trackMeshes.animate(deltaSeconds);
@@ -254,11 +277,14 @@ stage.start((deltaSeconds) => {
   sun.position.copy(player.position).add(sunOffset);
   sun.target.position.copy(player.position);
 
-  const standings = [...karts].sort(compareStandings);
+  const standings = standingsOf(karts, track);
   sounds.update(stage.camera, musicPhase(standings[0] === player));
   hud.update({
     countdown: waitingForStart ? null : !racing ? String(Math.ceil(countdownLeft)) : raceSeconds < 1 ? "GO!" : null,
+    driftSeconds: player.driftDirection !== 0 ? player.driftSeconds : null,
     item: player.item,
+    slipstreamCharge: player.slipstreamLeader ? player.slipstreamCharge : 0,
+    slowSeconds: player.slowSeconds,
     starSeconds: player.starSeconds,
     lap: Math.max(1, Math.min(lapCount, player.lapsCompleted + 1)),
     lapCount,
@@ -301,16 +327,6 @@ function honk(): void {
     kart.verticalSpeed = 6;
     kart.squashVelocity += 3;
   }
-}
-
-function compareStandings(a: Kart, b: Kart): number {
-  if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
-
-  if (a.finishSeconds !== null) return -1;
-
-  if (b.finishSeconds !== null) return 1;
-
-  return raceProgress(b, track) - raceProgress(a, track);
 }
 
 function chasePosition(): Vector3 {

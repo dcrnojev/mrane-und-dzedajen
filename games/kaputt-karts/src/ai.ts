@@ -1,5 +1,6 @@
 import { forwardSpeed, raceProgress, type Kart, type KartControls } from "./kart";
 import { sampleAt, type Track } from "./track";
+import { laserHasTarget } from "./weapons";
 
 export interface AiDriver {
   /** Seconds spent cornering hard; pays out a short boost on the corner exit, standing in for a mini-turbo. */
@@ -35,6 +36,7 @@ export function aiControls(
   driver: AiDriver,
   track: Track,
   player: Kart,
+  karts: readonly Kart[],
   elapsedSeconds: number,
   deltaSeconds: number,
 ): KartControls {
@@ -61,7 +63,10 @@ export function aiControls(
   if (kart.item) {
     driver.itemDelaySeconds -= deltaSeconds;
 
-    if (driver.itemDelaySeconds <= 0) {
+    // A laser is held until someone is in its line, unless the AI has waited far too long already.
+    const holdLaser = kart.item === "laser" && !laserHasTarget(kart, karts) && driver.itemDelaySeconds > -6;
+
+    if (driver.itemDelaySeconds <= 0 && !holdLaser) {
       useItem = true;
       driver.itemDelaySeconds = randomItemDelay();
     }

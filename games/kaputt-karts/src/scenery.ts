@@ -1,6 +1,7 @@
 import {
   Color,
   CylinderGeometry,
+  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -12,6 +13,7 @@ import {
 } from "three";
 import { canvasTexture, paintSpeckledSurface } from "./canvasTexture";
 import { createCoastScenery } from "./props/coast";
+import { createEmbankments } from "./props/embankments";
 import { meadowProps } from "./props/meadow";
 import { createPlacement, groundSize } from "./props/placement";
 import { snowProps } from "./props/snow";
@@ -43,6 +45,7 @@ export async function createScenery(track: Track): Promise<Scenery> {
   } else {
     const placement = createPlacement(track, random);
     group.add(ground(theme));
+    if (track.elevated) group.add(createEmbankments(track, embankmentMaterial(theme)));
     group.add(tyreWalls(track));
     group.add(createTrackside(track, placement));
     group.add(theme.props === "meadow" ? meadowProps(placement) : snowProps(placement));
@@ -57,17 +60,29 @@ export async function createScenery(track: Track): Promise<Scenery> {
   return { animate, root: group };
 }
 
-function ground(theme: TrackTheme): Mesh {
+function groundTexture(theme: TrackTheme) {
   const texture = canvasTexture(256, 256, (context) => paintSpeckledSurface(context, theme.ground, 2600, 7, seededRandom(5)));
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
-  texture.repeat.setScalar(groundSize / groundTileSize);
   texture.anisotropy = 8;
+  return texture;
+}
+
+function ground(theme: TrackTheme): Mesh {
+  const texture = groundTexture(theme);
+  texture.repeat.setScalar(groundSize / groundTileSize);
 
   const mesh = new Mesh(new PlaneGeometry(groundSize, groundSize), new MeshStandardMaterial({ map: texture, roughness: 1 }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** The ground's look for slopes whose texture coordinates are world x and z. */
+function embankmentMaterial(theme: TrackTheme): MeshStandardMaterial {
+  const texture = groundTexture(theme);
+  texture.repeat.setScalar(1 / groundTileSize);
+  return new MeshStandardMaterial({ map: texture, roughness: 1, side: DoubleSide });
 }
 
 function tyreWalls(track: Track): InstancedMesh {
@@ -85,7 +100,7 @@ function tyreWalls(track: Track): InstancedMesh {
 
     for (const side of [-1, 1]) {
       const lateral = side * (trackHalfWidth + wallDistance + 0.9);
-      matrix.makeTranslation(sample.point.x + sample.right.x * lateral, 0.65, sample.point.z + sample.right.z * lateral);
+      matrix.makeTranslation(sample.point.x + sample.right.x * lateral, sample.point.y + 0.65, sample.point.z + sample.right.z * lateral);
       tyres.setMatrixAt(instance, matrix);
       const color = (index / spacing) % 4 !== 0 ? plain : instance % 2 === 0 ? firstAccent : secondAccent;
 

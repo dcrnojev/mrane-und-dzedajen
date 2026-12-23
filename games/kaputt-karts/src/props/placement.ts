@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { trackHalfWidth, wallDistance, type Track } from "../track";
+import { embankmentReach, trackHalfWidth, wallDistance, type Track } from "../track";
 
 export const groundSize = 900;
 
@@ -47,13 +47,14 @@ export function createPlacement(track: Track, random: () => number, isLand: (x: 
   };
 }
 
+/** Distance from the nearest centre line point, less the embankment under the road there. */
 function distanceToTrack(track: Track, x: number, z: number): number {
   let nearest = Infinity;
 
   for (let index = 0; index < track.sampleCount; index += 5) {
     const point = track.samples[index]?.point;
 
-    if (point) nearest = Math.min(nearest, Math.hypot(point.x - x, point.z - z));
+    if (point) nearest = Math.min(nearest, Math.hypot(point.x - x, point.z - z) - embankmentReach(point.y));
   }
 
   return nearest;

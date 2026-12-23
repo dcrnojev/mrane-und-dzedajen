@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import type { ItemKind } from "./items";
 import { wheelSpin, type HatStyle, type KartModel } from "./kartModel";
-import { findNearestIndex, lateralOffset, passedIndex, trackHalfWidth, wallDistance, wrapIndex, type Track } from "./track";
+import { findNearestIndex, lateralOffset, passedIndex, roadHeightAt, trackHalfWidth, wallDistance, wrapIndex, type Track } from "./track";
 
 export interface KartControls {
   /** -1 (brake, then reverse) to 1 (full gas). */
@@ -30,10 +30,17 @@ export interface Kart {
   /** How long the current drift has charged; sets the mini-turbo tier (see `driftTier`). */
   driftSeconds: number;
   finishSeconds: number | null;
-  /** Height of the road under the kart: 0, or a ramp's top face. */
+  /** Height of the ground under the kart: the road, plus a ramp's top face where one stands. */
   groundHeight: number;
-  /** Nose-up angle of the road under the kart while it drives on a ramp. */
+  /** Nose-up angle of the road under the kart, from hills and ramps. */
   groundPitch: number;
+  /**
+   * How fast the road (not counting ramps, which launch karts their own way) carried the kart up or down on the last
+   * frame it touched it; a crest throws it off at this speed.
+   */
+  groundRiseSpeed: number;
+  /** How far the ground under the kart is raised by a ramp's top face, or 0 off ramps. */
+  rampHeight: number;
   /** Radians; 0 faces +Z. */
   heading: number;
   /** 0 to 1: how hard the last landing, wall hit or bump jolted the kart; fades out over time. */
@@ -45,6 +52,12 @@ export interface Kart {
   model: KartModel;
   name: string;
   position: Vector3;
+  /** Seconds left of a rival's slowdown item; cuts top speed while above 0. */
+  slowSeconds: number;
+  /** 0 to 1: how full the slipstream charge is from tailing another kart; at 1 the kart slingshots forward. */
+  slipstreamCharge: number;
+  /** The kart being tailed close enough to charge the slipstream this frame, or null. */
+  slipstreamLeader: Kart | null;
   spinSeconds: number;
   squash: number;
   squashVelocity: number;
@@ -88,6 +101,19 @@ const steerReturnRate = 14;
 const gravity = 34;
 const boostPadSeconds = 1.2;
 const offTrackSpeedFactor = 0.55;
+const slowedSpeedFactor = 0.68;
+
+/** Seconds of tailing another kart that fill the slipstream charge. */
+export const slipstreamChargeSeconds = 1.1;
+const slipstreamMinGap = 2.4;
+const slipstreamMaxGap = 17;
+/** Sideways room in the slipstream right behind the leader; it widens a little with distance. */
+const slipstreamHalfWidth = 2.2;
+const slipstreamMinSpeed = 20;
+const slipstreamDrainRate = 0.7;
+/** Top speed bonus while tucked in behind, before the slingshot fires. */
+const slipstreamSpeedFactor = 1.06;
+const slingshotBoostSeconds = 1.5;
 
 const driftMinSpeed = 14;
 const driftHopSpeed = 4.5;
@@ -96,7 +122,8 @@ const driftTurnRate = 2.3;
 /** Share of the drift turn kept with the stick centred; steering into the drift adds the rest, steering out takes it away. */
 const driftNeutralTurn = 0.55;
 const driftBodyYaw = 0.35;
-const miniTurboTiers = [
+/** Drift time that charges each mini-turbo tier, and the boost it pays out. */
+export const miniTurboTiers = [
   { chargeSeconds: 0.45, boostSeconds: 0.35 },
   { chargeSeconds: 0.9, boostSeconds: 0.65 },
   { chargeSeconds: 1.5, boostSeconds: 1 },
@@ -136,12 +163,17 @@ export function createKart(setup: KartSetup, track: Track, trackIndex: number, l
     driftDirection: 0,
     driftSeconds: 0,
     finishSeconds: null,
-    groundHeight: 0,
+    groundHeight: position.y,
     groundPitch: 0,
+    groundRiseSpeed: 0,
+    rampHeight: 0,
     heading: Math.atan2(sample.forward.x, sample.forward.z),
     impactStrength: 0,
     starSeconds: 0,
     isPlayer: setup.isPlayer,
+    slowSeconds: 0,
+    slipstreamCharge: 0,
+    slipstreamLeader: null,
     item: null,
     lapsCompleted: -1,
     model,
@@ -162,6 +194,19 @@ export function createKart(setup: KartSetup, track: Track, trackIndex: number, l
 /** Laps driven, as a number that grows past each lap: 1.5 is halfway round the second lap. */
 export function raceProgress(kart: Kart, track: Track): number {
   return kart.lapsCompleted + kart.trackIndex / track.sampleCount;
+}
+
+/** Karts in race order: finishers by time, then everyone else by how far round the race they are. */
+export function standingsOf(karts: readonly Kart[], track: Track): Kart[] {
+  return [...karts].sort((a, b) => {
+    if (a.finishSeconds !== null && b.finishSeconds !== null) return a.finishSeconds - b.finishSeconds;
+
+    if (a.finishSeconds !== null) return -1;
+
+    if (b.finishSeconds !== null) return 1;
+
+    return raceProgress(b, track) - raceProgress(a, track);
+  });
 }
 
 export function forwardSpeed(kart: Kart): number {
@@ -187,13 +232,20 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
   kart.starSeconds = Math.max(0, kart.starSeconds - deltaSeconds);
   const offTrack = Math.abs(lateralOffset(track, kart.position, kart.trackIndex)) > trackHalfWidth;
   const boosting = kart.boostSeconds > 0;
-  const topSpeed = baseTopSpeed * kart.topSpeedFactor * (boosting ? 1.45 : 1) * (offTrack && !boosting ? offTrackSpeedFactor : 1);
+  const topSpeed =
+    baseTopSpeed *
+    kart.topSpeedFactor *
+    (boosting ? 1.45 : 1) *
+    (offTrack && !boosting ? offTrackSpeedFactor : 1) *
+    (kart.slowSeconds > 0 ? slowedSpeedFactor : 1) *
+    (kart.slipstreamLeader ? slipstreamSpeedFactor : 1);
   const spinning = kart.spinSeconds > 0;
   const throttle = spinning ? 0 : controls.throttle;
 
   kart.steer = followSteerInput(kart.steer, spinning ? 0 : controls.steer, deltaSeconds);
   kart.boostSeconds = Math.max(0, kart.boostSeconds - deltaSeconds);
   kart.spinSeconds = Math.max(0, kart.spinSeconds - deltaSeconds);
+  kart.slowSeconds = Math.max(0, kart.slowSeconds - deltaSeconds);
   kart.impactStrength *= Math.exp(-impactFadeRate * deltaSeconds);
 
   if (kart.trick) kart.trick.elapsedSeconds += deltaSeconds;
@@ -225,10 +277,10 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
   else kart.heading -= turnSpeed(kart, along, onGround) * deltaSeconds;
 
   kart.position.addScaledVector(kart.velocity, deltaSeconds);
-  followGround(kart, track, along, onGround, deltaSeconds);
 
   const previousIndex = kart.trackIndex;
   kart.trackIndex = findNearestIndex(track, kart.position, previousIndex);
+  followGround(kart, track, along, onGround, deltaSeconds);
 
   keepInsideWalls(kart, track);
   countLaps(kart, track, previousIndex);
@@ -383,23 +435,36 @@ function startTrick(kart: Kart, steer: number): void {
   };
 }
 
-/** Keeps a grounded kart on the road surface, launches it off a ramp's lip, and flies and lands it when airborne. */
+/**
+ * Keeps a grounded kart on the road surface, launches it off a ramp's lip or over a crest that falls away faster than
+ * it would fall, and flies and lands it when airborne.
+ */
 function followGround(kart: Kart, track: Track, along: number, wasOnGround: boolean, deltaSeconds: number): void {
-  const previousGroundHeight = kart.groundHeight;
-  kart.groundHeight = groundHeightAt(track, kart.position.x, kart.position.z);
+  const previousRamp = kart.rampHeight;
+  const previousRoad = kart.groundHeight - previousRamp;
+  const ramp = rampHeightAt(track, kart.position.x, kart.position.z);
+  const road = roadHeightAt(track, kart.trackIndex, kart.position.x, kart.position.z);
+  kart.rampHeight = ramp;
+  kart.groundHeight = road + ramp;
   kart.groundPitch = 0;
 
   if (wasOnGround && kart.verticalSpeed <= 0) {
-    if (kart.groundHeight >= previousGroundHeight - 0.01) {
+    const offRampLip = previousRamp > 0.05 && ramp < previousRamp - 0.01;
+    // Where the kart would be if it left the road now; while the road stays above that, the kart rides it.
+    const freeFallHeight = previousRoad + kart.groundRiseSpeed * deltaSeconds - 0.5 * gravity * deltaSeconds ** 2;
+
+    if (!offRampLip && road >= freeFallHeight - 0.001) {
+      kart.groundRiseSpeed = deltaSeconds > 0 ? (road - previousRoad) / deltaSeconds : 0;
       kart.position.y = kart.groundHeight;
       kart.groundPitch = groundPitchAt(track, kart);
       return;
     }
 
     // Scaled by the height it rolled off, so the lip launches fully and slipping off a low edge barely hops.
-    kart.verticalSpeed = Math.max(0, along) * rampKick * (previousGroundHeight / rampLipHeight);
+    kart.verticalSpeed = offRampLip ? Math.max(0, along) * rampKick * (previousRamp / rampLipHeight) : kart.groundRiseSpeed;
   }
 
+  kart.groundRiseSpeed = 0;
   kart.verticalSpeed -= gravity * deltaSeconds;
   kart.position.y += kart.verticalSpeed * deltaSeconds;
 
@@ -415,6 +480,7 @@ function land(kart: Kart): void {
 
   kart.position.y = kart.groundHeight;
   kart.verticalSpeed = 0;
+  kart.groundRiseSpeed = 0;
 
   const trick = kart.trick;
   kart.trick = null;
@@ -431,8 +497,8 @@ function land(kart: Kart): void {
   }
 }
 
-/** Height of the road at a point: a ramp's top face where one stands, else 0. */
-function groundHeightAt(track: Track, x: number, z: number): number {
+/** How far a ramp's top face rises above the road at a point, or 0 off every ramp. */
+function rampHeightAt(track: Track, x: number, z: number): number {
   let height = 0;
 
   for (const rampIndex of track.rampIndexes) {
@@ -461,8 +527,9 @@ function groundPitchAt(track: Track, kart: Kart): number {
   const probeDistance = 1;
   const dx = Math.sin(kart.heading) * probeDistance;
   const dz = Math.cos(kart.heading) * probeDistance;
-  const ahead = groundHeightAt(track, kart.position.x + dx, kart.position.z + dz);
-  const behind = groundHeightAt(track, kart.position.x - dx, kart.position.z - dz);
+  const heightAt = (x: number, z: number) => roadHeightAt(track, kart.trackIndex, x, z) + rampHeightAt(track, x, z);
+  const ahead = heightAt(kart.position.x + dx, kart.position.z + dz);
+  const behind = heightAt(kart.position.x - dx, kart.position.z - dz);
   return Math.atan2(ahead - behind, probeDistance * 2);
 }
 
@@ -514,6 +581,62 @@ function applyBoostPads(kart: Kart, track: Track, previousIndex: number): void {
       kart.boostSeconds = Math.max(kart.boostSeconds, boostPadSeconds);
     }
   }
+}
+
+/**
+ * Charges the slipstream of every kart tucked in close behind another, and slingshots it forward with a boost once the
+ * charge is full. Call once per frame after the karts moved; returns the karts that slingshotted this frame.
+ */
+export function updateSlipstreams(karts: readonly Kart[], deltaSeconds: number): Kart[] {
+  const slung: Kart[] = [];
+
+  for (const kart of karts) {
+    kart.slipstreamLeader = findSlipstreamLeader(kart, karts);
+
+    if (!kart.slipstreamLeader) {
+      kart.slipstreamCharge = Math.max(0, kart.slipstreamCharge - slipstreamDrainRate * deltaSeconds);
+      continue;
+    }
+
+    kart.slipstreamCharge += deltaSeconds / slipstreamChargeSeconds;
+
+    if (kart.slipstreamCharge < 1) continue;
+
+    kart.slipstreamCharge = 0;
+    kart.boostSeconds = Math.max(kart.boostSeconds, slingshotBoostSeconds);
+    kart.squashVelocity += 2.5;
+    slung.push(kart);
+  }
+
+  return slung;
+}
+
+function findSlipstreamLeader(kart: Kart, karts: readonly Kart[]): Kart | null {
+  if (isAirborne(kart) || kart.spinSeconds > 0 || kart.finishSeconds !== null || forwardSpeed(kart) < slipstreamMinSpeed) return null;
+
+  const forwardX = Math.sin(kart.heading);
+  const forwardZ = Math.cos(kart.heading);
+  let leader: Kart | null = null;
+  let nearestGap = Infinity;
+
+  for (const other of karts) {
+    if (other === kart || Math.abs(other.position.y - kart.position.y) > 2) continue;
+
+    const dx = other.position.x - kart.position.x;
+    const dz = other.position.z - kart.position.z;
+    const gap = dx * forwardX + dz * forwardZ;
+    const sideways = Math.abs(dx * forwardZ - dz * forwardX);
+    const sameWay = Math.sin(other.heading) * forwardX + Math.cos(other.heading) * forwardZ > 0.7;
+
+    if (gap < slipstreamMinGap || gap > slipstreamMaxGap || sideways > slipstreamHalfWidth + gap * 0.06 || !sameWay) continue;
+
+    if (forwardSpeed(other) < slipstreamMinSpeed * 0.75 || gap >= nearestGap) continue;
+
+    leader = other;
+    nearestGap = gap;
+  }
+
+  return leader;
 }
 
 export interface GridSlot {

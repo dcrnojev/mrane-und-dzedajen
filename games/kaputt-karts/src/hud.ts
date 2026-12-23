@@ -1,10 +1,12 @@
 import "./hud.css";
 import { itemLabels, starDurationSeconds, type ItemKind } from "./items";
-import type { Kart } from "./kart";
+import { miniTurboTiers, type Kart } from "./kart";
 import type { Track } from "./track";
 
 export interface HudState {
   countdown: string | null;
+  /** How long the player has been drifting, or null when not drifting. */
+  driftSeconds: number | null;
   item: ItemKind | null;
   lap: number;
   lapCount: number;
@@ -12,6 +14,9 @@ export interface HudState {
   position: number;
   prompt: string | null;
   raceSeconds: number;
+  /** 0 to 1 while tucked into another kart's slipstream, else 0. */
+  slipstreamCharge: number;
+  slowSeconds: number;
   starSeconds: number;
 }
 
@@ -33,6 +38,16 @@ export function createHud(track: Track, kartCount: number): Hud {
   const item = element("div", "kk-item", root);
   const countdown = element("div", "kk-countdown", root);
   const prompt = element("div", "kk-prompt", root);
+  const slowed = element("div", "kk-slowed", root);
+  const drift = element("div", "kk-drift", root);
+  element("span", "kk-meter-label", drift).textContent = "Drift";
+  const driftSegments = miniTurboTiers.map((_tier, index) => {
+    const segment = element("div", `kk-drift-segment kk-drift-tier-${index + 1}`, drift);
+    return element("div", "kk-drift-fill", segment);
+  });
+  const slipstream = element("div", "kk-slipstream", root);
+  element("span", "kk-meter-label", slipstream).textContent = "Slipstream";
+  const slipstreamFill = element("div", "kk-slipstream-fill", element("div", "kk-slipstream-bar", slipstream));
   const muted = element("div", "kk-muted", root);
   muted.textContent = "🔇 Muted (M)";
 
@@ -123,6 +138,19 @@ export function createHud(track: Track, kartCount: number): Hud {
         starTime.textContent = `★ Invincible  ${Math.ceil(state.starSeconds)}s`;
         starBar.style.transform = `scaleX(${state.starSeconds / starDurationSeconds})`;
       }
+      drift.classList.toggle("kk-visible", state.driftSeconds !== null);
+      if (state.driftSeconds !== null) {
+        const seconds = state.driftSeconds;
+        driftSegments.forEach((fill, index) => {
+          const from = miniTurboTiers[index - 1]?.chargeSeconds ?? 0;
+          const to = miniTurboTiers[index]!.chargeSeconds;
+          fill.style.transform = `scaleX(${Math.max(0, Math.min(1, (seconds - from) / (to - from)))})`;
+        });
+      }
+      slipstream.classList.toggle("kk-visible", state.slipstreamCharge > 0);
+      slipstreamFill.style.transform = `scaleX(${state.slipstreamCharge})`;
+      slowed.classList.toggle("kk-visible", state.slowSeconds > 0);
+      if (state.slowSeconds > 0) slowed.textContent = `🐌 Slowed  ${Math.ceil(state.slowSeconds)}s`;
       countdown.textContent = state.countdown ?? "";
       countdown.classList.toggle("kk-visible", state.countdown !== null);
       prompt.textContent = state.prompt ?? "";

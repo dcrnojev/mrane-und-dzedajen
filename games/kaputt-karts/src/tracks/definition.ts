@@ -43,6 +43,8 @@ export interface TrackDefinition {
   boostPadSpots: readonly BoostPadSpot[];
   /** (x, z) points of a closed centripetal Catmull-Rom spline; karts start at the first and drive towards the second. */
   controlPoints: readonly (readonly [number, number])[];
+  /** Road height at each control point, in the same order; leave out for a flat track. */
+  heights?: readonly number[];
   hazardSpots: readonly number[];
   id: string;
   itemRowSpots: readonly number[];

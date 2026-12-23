@@ -67,7 +67,7 @@ export function createSkidMarks(segmentCapacity: number): SkidMarks {
 
   const writeVertex = (vertex: number, point: Vector3, strength: number) => {
     positions[vertex * 3] = point.x;
-    positions[vertex * 3 + 1] = markHeight;
+    positions[vertex * 3 + 1] = point.y + markHeight;
     positions[vertex * 3 + 2] = point.z;
     strengths[vertex] = strength;
   };

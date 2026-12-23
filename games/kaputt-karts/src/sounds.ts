@@ -20,6 +20,8 @@ export interface Sounds {
   /** Plays the kart's own horn; from its spot on the track unless it is the player. */
   honk(kart: Kart): void;
   item(event: ItemEvent, kart: Kart): void;
+  /** A rocket blowing up, heard from where it happened. */
+  explosion(position: Vector3): void;
   isMuted(): boolean;
   toggleMute(): boolean;
   /** Call once per frame after the camera has moved. */
@@ -170,7 +172,11 @@ export function createSounds(): Sounds {
 
     if (kart.isPlayer) return master;
 
-    if (position.distanceTo(listenerPosition) > audibleDistance) return null;
+    return outputAt(position);
+  };
+
+  const outputAt = (position: Vector3): AudioNode | null => {
+    if (!context || !master || position.distanceTo(listenerPosition) > audibleDistance) return null;
 
     const panner = new PannerNode(context, {
       ...pannerSettings,
@@ -433,7 +439,37 @@ export function createSounds(): Sounds {
           tone("sine", [500, 80], 0.4, 0.2, output);
           react(kart);
           break;
+        case "rocket-launch":
+          noise(0.6, 0.35, 2500, output);
+          tone("sawtooth", [180, 520], 0.45, 0.1, output);
+          break;
+        case "blasted":
+        case "zapped":
+          react(kart);
+          break;
+        case "laser":
+          tone("square", [1400, 900, 1300, 800, 1200, 700], 1, 0.07, output);
+          tone("sawtooth", [700, 450], 1, 0.06, output);
+          break;
+        case "slowdown":
+          tone("triangle", [600, 450, 300, 180], 0.9, 0.22, output);
+          tone("sine", [300, 225, 150, 90], 0.9, 0.15, output);
+          break;
+        case "slowed":
+          if (kart.isPlayer) tone("sine", [420, 300, 210], 0.7, 0.18, output);
+          break;
+        case "slingshot":
+          noise(0.4, 0.35, 3200, output);
+          tone("sine", [300, 900], 0.3, 0.12, output);
+          break;
       }
+    },
+
+    explosion(position) {
+      const output = outputAt(position);
+      noise(0.7, 0.7, 600, output);
+      tone("sine", [120, 35], 0.6, 0.45, output);
+      tone("triangle", [260, 90], 0.3, 0.15, output);
     },
 
     isMuted: () => muted,

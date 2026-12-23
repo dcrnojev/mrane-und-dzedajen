@@ -68,3 +68,26 @@ export const snowTheme: TrackTheme = {
   sky: { horizon: "#d8e4f0", top: "#6f9fd8" },
   wallColors: ["#22262e", "#2f6fd6", "#f2f2f2"],
 };
+
+export const hillsTheme: TrackTheme = {
+  bannerColors: { background: "#7a3fd1", text: "#fff3c4" },
+  crowdColors: ["#ff7a1a", "#7a3fd1", "#ffd23f", "#e84855", "#3bb273", "#ffffff"],
+  flagColors: ["#ff7a1a", "#7a3fd1", "#ffd23f", "#3bb273"],
+  fog: { color: "#f3d9b8", far: 560, near: 170 },
+  ground: {
+    base: "#93a64a",
+    specks: ["#a3b555", "#83963f", "#b0a64e", "#7b8c3a"],
+  },
+  hazard: null,
+  kerbColors: ["#7a3fd1", "#f6f1e6"],
+  lightGroundColor: "#7f8a3c",
+  name: "Autumn hills",
+  props: "meadow",
+  road: {
+    base: "#4f4b4f",
+    specks: ["#5a5559", "#454146", "#625c60", "#4b474b"],
+  },
+  roadLineColor: "#ffd23f",
+  sky: { horizon: "#f6dcb5", top: "#4d8fe0" },
+  wallColors: ["#1f1b22", "#ff7a1a", "#f6f1e6"],
+};

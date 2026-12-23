@@ -6,7 +6,10 @@ import { createParticlePool, type ParticleStyle } from "./particles";
 import { createSkidMarks, createSkidTrail, type SkidTrail } from "./skidMarks";
 
 export interface Effects {
+  explosion(position: Vector3): void;
   item(event: ItemEvent, kart: Kart): void;
+  /** Call once per frame for every rocket in the air. */
+  rocketFlying(position: Vector3, direction: Vector3): void;
   update(deltaSeconds: number): void;
 }
 
@@ -21,6 +24,8 @@ interface KartEmitters {
   dustDebt: number;
   flameDebt: number;
   rearWheels: WheelSpot[];
+  slowDebt: number;
+  slipstreamDebt: number;
   smokeDebt: number;
   skidTrails: SkidTrail[];
 }
@@ -42,6 +47,8 @@ const finishCannons: readonly WheelSpot[] = [
   { x: 2.5, z: 1 },
 ];
 const finishFountainSeconds = 2.6;
+const slowDripsPerSecond = 16;
+const slipstreamStreaksPerSecond = 40;
 const finishConfettiPerSecond = 70;
 
 const confettiColors = ["#ff4757", "#ffa502", "#fff200", "#2ed573", "#1e90ff", "#a55eea", "#ff6bcb"].map((hex) => new Color(hex));
@@ -140,6 +147,89 @@ const jellyBlobs: ParticleStyle = {
   sizeStart: 0.6,
 };
 
+const fireball: ParticleStyle = {
+  alpha: 1,
+  colors: [new Color("#fff3b0"), new Color("#ffc247"), new Color("#ff8a2a")],
+  drag: 3.5,
+  endColor: new Color("#c4210a"),
+  gravity: -3,
+  maxLifeSeconds: 0.7,
+  minLifeSeconds: 0.35,
+  shape: "glow",
+  sizeEnd: 0.6,
+  sizeStart: 1.6,
+};
+
+const blastSmoke: ParticleStyle = {
+  alpha: 0.7,
+  colors: [new Color("#5a5560"), new Color("#7a7480"), new Color("#3e3a44")],
+  drag: 2.4,
+  endColor: null,
+  gravity: -2.5,
+  maxLifeSeconds: 1.5,
+  minLifeSeconds: 0.9,
+  shape: "puff",
+  sizeEnd: 3.4,
+  sizeStart: 1.2,
+};
+
+const rocketSmoke: ParticleStyle = {
+  ...tyreSmoke,
+  alpha: 0.4,
+  maxLifeSeconds: 0.9,
+  minLifeSeconds: 0.5,
+  sizeEnd: 1.3,
+  sizeStart: 0.35,
+};
+
+const laserSparks: ParticleStyle = {
+  ...sparks,
+  colors: [new Color("#ffffff"), new Color("#ff9fb0")],
+  endColor: new Color("#ff1f4a"),
+  gravity: 10,
+};
+
+/** Purple drips falling from a little cloud over a slowed kart. */
+const slowDrips: ParticleStyle = {
+  alpha: 0.85,
+  colors: [new Color("#c9a4ff"), new Color("#9b6bff"), new Color("#7d4dff")],
+  drag: 0.5,
+  endColor: new Color("#5b2bc9"),
+  gravity: 9,
+  maxLifeSeconds: 0.5,
+  minLifeSeconds: 0.3,
+  shape: "blob",
+  sizeEnd: 0.12,
+  sizeStart: 0.3,
+};
+
+const slowCloud: ParticleStyle = {
+  alpha: 0.75,
+  colors: [new Color("#8e7aa8"), new Color("#a08cbc")],
+  drag: 3,
+  endColor: null,
+  gravity: 0,
+  maxLifeSeconds: 0.5,
+  minLifeSeconds: 0.3,
+  shape: "puff",
+  sizeEnd: 1.3,
+  sizeStart: 0.9,
+};
+
+/** Wind streaks rushing past a kart tucked into another kart's slipstream. */
+const slipstreamStreaks: ParticleStyle = {
+  alpha: 0.75,
+  colors: [new Color("#ffffff"), new Color("#c8ecff")],
+  drag: 0,
+  endColor: new Color("#7fd0ff"),
+  gravity: 0,
+  maxLifeSeconds: 0.22,
+  minLifeSeconds: 0.12,
+  shape: "spark",
+  sizeEnd: 0.1,
+  sizeStart: 0.4,
+};
+
 const confetti: ParticleStyle = {
   alpha: 1,
   colors: confettiColors,
@@ -210,6 +300,8 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
       driftSparkDebt: 0,
       flameDebt: 0,
       rearWheels,
+      slowDebt: 0,
+      slipstreamDebt: 0,
       smokeDebt: 0,
       skidTrails: rearWheels.map(() => createSkidTrail()),
     });
@@ -329,7 +421,7 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
 
       if (!trail) return;
 
-      if (skidding) skidMarks.press(trail, placeOnKart(kart, spot, 0), across, skidStrength, nowSeconds);
+      if (skidding) skidMarks.press(trail, placeOnKart(kart, spot, 0).setY(kart.groundHeight), across, skidStrength, nowSeconds);
       else skidMarks.lift(trail);
     });
 
@@ -367,6 +459,35 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
           kart.velocity.z * 0.2 + (Math.random() - 0.5) * 4,
         );
         glow.spawn(driftSparkStyle, position, velocity);
+      }
+    }
+
+    if (kart.slowSeconds > 0) {
+      emitter.slowDebt += slowDripsPerSecond * deltaSeconds;
+      const count = Math.floor(emitter.slowDebt);
+      emitter.slowDebt -= count;
+
+      for (let index = 0; index < count; index++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spread = Math.random() * 0.9;
+        position.set(kart.position.x + Math.cos(angle) * spread, kart.position.y + 3.1, kart.position.z + Math.sin(angle) * spread);
+        soft.spawn(slowCloud, position, carry.copy(kart.velocity));
+        velocity.copy(kart.velocity).setY(-2);
+        soft.spawn(slowDrips, position, velocity);
+      }
+    }
+
+    if (kart.slipstreamLeader) {
+      emitter.slipstreamDebt += slipstreamStreaksPerSecond * (0.4 + kart.slipstreamCharge) * deltaSeconds;
+      const count = Math.floor(emitter.slipstreamDebt);
+      emitter.slipstreamDebt -= count;
+
+      for (let index = 0; index < count; index++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        placeOnKart(kart, { x: side * (1.3 + Math.random() * 0.6), z: 1.5 + Math.random() }, 0.3 + Math.random() * 1.4);
+        // Rushes backwards past the kart, a little slower than the kart moves forward.
+        velocity.copy(kart.velocity).multiplyScalar(0.25);
+        glow.spawn(slipstreamStreaks, position, velocity);
       }
     }
 
@@ -433,8 +554,61 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   });
 
   return {
+    explosion(at) {
+      carry.set(0, 0, 0);
+      burst(fireball, 34, at, carry, 2, 9, 3);
+      burst(sparks, 28, at, carry, 5, 14, 6);
+      burst(blastSmoke, 16, at, carry, 1, 4, 2);
+    },
+
+    rocketFlying(at, direction) {
+      velocity.copy(direction).multiplyScalar(-6);
+      position.copy(at).addScaledVector(direction, -0.9);
+      glow.spawn(flames, position, velocity);
+      velocity.set((Math.random() - 0.5) * 1.5, Math.random(), (Math.random() - 0.5) * 1.5);
+      soft.spawn(rocketSmoke, position, velocity);
+    },
+
     item(event, kart) {
       switch (event) {
+        case "rocket-launch":
+          position.copy(kart.position).setY(kart.position.y + 1.3);
+          carry.copy(kart.velocity).multiplyScalar(0.5);
+          burst(blastSmoke, 8, position, carry, 1, 3, 1);
+          break;
+        case "blasted":
+          dustRing(kart, 18, 6, 1.3);
+          break;
+        case "laser":
+          position.set(
+            kart.position.x + Math.sin(kart.heading) * 1.6,
+            kart.position.y + 0.85,
+            kart.position.z + Math.cos(kart.heading) * 1.6,
+          );
+          carry.copy(kart.velocity);
+          burst(laserSparks, 20, position, carry, 2, 6, 1);
+          break;
+        case "zapped":
+          position.copy(kart.position).setY(kart.position.y + 0.8);
+          carry.copy(kart.velocity).multiplyScalar(0.4);
+          burst(laserSparks, 40, position, carry, 3, 10, 4);
+          break;
+        case "slowdown":
+          position.copy(kart.position).setY(kart.position.y + 1.5);
+          carry.copy(kart.velocity).multiplyScalar(0.8);
+          burst(slowDrips, 30, position, carry, 3, 8, 5);
+          break;
+        case "slowed":
+          position.copy(kart.position).setY(kart.position.y + 3);
+          carry.copy(kart.velocity);
+          burst(slowCloud, 12, position, carry, 1, 2.5, 0);
+          break;
+        case "slingshot":
+          exhaustFlames(kart, 24, 16);
+          position.copy(kart.position).setY(kart.position.y + 0.8);
+          carry.copy(kart.velocity).multiplyScalar(0.6);
+          burst(slipstreamStreaks, 30, position, carry, 6, 12, 0);
+          break;
         case "star":
           position.copy(kart.position).setY(kart.position.y + 1);
           carry.copy(kart.velocity).multiplyScalar(0.85);
@@ -449,7 +623,11 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
           exhaustFlames(kart, 20, 14);
           break;
         case "jelly-drop":
-          position.set(kart.position.x - Math.sin(kart.heading) * 3.5, 0.8, kart.position.z - Math.cos(kart.heading) * 3.5);
+          position.set(
+            kart.position.x - Math.sin(kart.heading) * 3.5,
+            kart.groundHeight + 0.8,
+            kart.position.z - Math.cos(kart.heading) * 3.5,
+          );
           carry.set(0, 0, 0);
           burst(jellyBlobs, 10, position, carry, 1, 3, 2);
           break;

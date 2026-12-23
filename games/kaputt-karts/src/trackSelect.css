@@ -25,10 +25,10 @@
 
 .kk-track-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 15rem));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   justify-content: center;
   gap: 1.25rem;
-  width: min(100%, 52rem);
+  width: min(100%, 64rem);
 }
 
 .kk-track-card {
@@ -112,7 +112,7 @@
 
   .kk-track-cards {
     gap: 0.75rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .kk-track-card {

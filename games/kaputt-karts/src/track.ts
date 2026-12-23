@@ -26,10 +26,14 @@ const sampleCount = 1000;
 const roadTileLength = 12;
 
 export interface TrackSample {
+  /** Level (y = 0) direction of travel. */
   forward: Vector3;
+  /** On the centre line, with `y` the height of the road there. */
   point: Vector3;
   /** Points to the driver's right when facing `forward`. */
   right: Vector3;
+  /** Height the road rises per unit travelled along `forward`; negative downhill. */
+  slope: number;
 }
 
 export interface BoostPad {
@@ -39,6 +43,8 @@ export interface BoostPad {
 
 export interface Track {
   boostPads: BoostPad[];
+  /** Whether the road leaves the ground anywhere, so it needs embankments and bridges. */
+  elevated: boolean;
   hazardIndexes: number[];
   itemRowIndexes: number[];
   length: number;
@@ -51,19 +57,23 @@ export interface Track {
 
 export function buildTrack(definition: TrackDefinition): Track {
   const curve = new CatmullRomCurve3(
-    definition.controlPoints.map(([x, z]) => new Vector3(x, 0, z)),
+    definition.controlPoints.map(([x, z], index) => new Vector3(x, definition.heights?.[index] ?? 0, z)),
     true,
     "centripetal",
   );
 
   const points = curve.getSpacedPoints(sampleCount).slice(0, sampleCount);
+  // The spline overshoots a little where a hill meets level ground; the road never sinks into the ground.
+  for (const point of points) point.y = Math.max(0, point.y);
 
   const samples = points.map((point, index) => {
     const next = points[(index + 1) % sampleCount]!;
     const previous = points[(index - 1 + sampleCount) % sampleCount]!;
-    const forward = next.clone().sub(previous).normalize();
+    const forward = next.clone().sub(previous).setY(0);
+    const run = forward.length();
+    forward.normalize();
     const right = new Vector3(-forward.z, 0, forward.x);
-    return { forward, point, right };
+    return { forward, point, right, slope: (next.y - previous.y) / run };
   });
 
   const length = curve.getLength();
@@ -74,6 +84,7 @@ export function buildTrack(definition: TrackDefinition): Track {
       index: toIndex(spot.at),
       lateral: spot.lateral,
     })),
+    elevated: points.some((point) => Math.abs(point.y) > 0.05),
     hazardIndexes: definition.hazardSpots.map(toIndex),
     itemRowIndexes: definition.itemRowSpots.map(toIndex),
     length,
@@ -88,6 +99,23 @@ export function buildTrack(definition: TrackDefinition): Track {
 export function sampleAt(track: Track, index: number): TrackSample {
   return track.samples[wrapIndex(track, Math.round(index))]!;
 }
+
+/** Height of the road surface at (x, z), worked out from the sample at `index`, the nearest one to that point. */
+export function roadHeightAt(track: Track, index: number, x: number, z: number): number {
+  const sample = track.samples[index]!;
+  const along = (x - sample.point.x) * sample.forward.x + (z - sample.point.z) * sample.forward.z;
+  return sample.point.y + along * sample.slope;
+}
+
+/**
+ * How far past the tyre walls the grassy slope under a raised road reaches, so props keep off it; 0 at ground level.
+ */
+export function embankmentReach(roadHeight: number): number {
+  return roadHeight > raisedRoadHeight ? 1.8 + roadHeight * 1.25 : 0;
+}
+
+/** Road higher than this above the ground stands on an embankment or a bridge. */
+export const raisedRoadHeight = 0.15;
 
 export function wrapIndex(track: Track, index: number): number {
   return ((index % track.sampleCount) + track.sampleCount) % track.sampleCount;
@@ -183,10 +211,13 @@ export function createTrackMeshes(track: Track): TrackMeshes {
   for (const rampIndex of track.rampIndexes) {
     const sample = sampleAt(track, rampIndex);
     const ramp = new Mesh(new BoxGeometry(trackHalfWidth * 2 - 2, 0.3, 5), rampMaterial);
-    ramp.position.copy(sample.point).addScaledVector(sample.forward, -1.5).setY(0.55);
+    ramp.position
+      .copy(sample.point)
+      .addScaledVector(sample.forward, -1.5)
+      .setY(sample.point.y - 1.5 * sample.slope + 0.55);
     ramp.rotation.order = "YXZ";
     ramp.rotation.y = Math.atan2(sample.forward.x, sample.forward.z);
-    ramp.rotation.x = -0.22;
+    ramp.rotation.x = -0.22 - Math.atan(sample.slope);
     ramp.castShadow = true;
     ramp.receiveShadow = true;
     group.add(ramp);
@@ -201,7 +232,7 @@ export function createTrackMeshes(track: Track): TrackMeshes {
 }
 
 /**
- * A flat strip following the centre line between two lateral offsets. Its UVs run 0 to 1 across the strip and one
+ * A strip following the centre line between two lateral offsets, `height` above the road. Its UVs run 0 to 1 across the strip and one
  * texture tile per `roadTileLength` along it. With `stripeColors` its vertices alternate between the two colours.
  */
 export function ribbonGeometry(
@@ -226,7 +257,7 @@ export function ribbonGeometry(
       [0, fromLateral],
       [1, toLateral],
     ] as const) {
-      positions.push(sample.point.x + sample.right.x * lateral, height, sample.point.z + sample.right.z * lateral);
+      positions.push(sample.point.x + sample.right.x * lateral, sample.point.y + height, sample.point.z + sample.right.z * lateral);
       uvs.push(u, along);
     }
 
@@ -280,11 +311,15 @@ function asphaltTexture(theme: TrackTheme): CanvasTexture {
 }
 
 function placeFlat(mesh: Mesh, sample: TrackSample, lateral: number, height: number): void {
-  mesh.position.copy(sample.point).addScaledVector(sample.right, lateral).setY(height);
+  mesh.position
+    .copy(sample.point)
+    .addScaledVector(sample.right, lateral)
+    .setY(sample.point.y + height);
   mesh.rotation.order = "YXZ";
   // A plane's texture top would face backwards after laying it flat; the half turn points it along the track.
   mesh.rotation.y = Math.atan2(sample.forward.x, sample.forward.z) + Math.PI;
-  mesh.rotation.x = -Math.PI / 2;
+  // Tilted to lie on the slope of the road.
+  mesh.rotation.x = -Math.PI / 2 + Math.atan(sample.slope);
 }
 
 function startLine(track: Track): Mesh {
