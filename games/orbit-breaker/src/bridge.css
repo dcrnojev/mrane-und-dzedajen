@@ -412,6 +412,28 @@
 .team .portrait {
   width: 48px;
 }
+.routes,
+.engagements {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#bridge :is(.routes, .engagements) button {
+  font-size: clamp(12px, 1.4vw, 16px);
+  padding: 6px 4px;
+  align-items: center;
+  text-align: center;
+}
+.routes canvas {
+  width: min(100%, 112px);
+  margin: 0 auto 4px;
+}
+#bridge :is(.routes, .engagements) [aria-pressed="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+  background: #101531;
+}
 #bridge .team[aria-pressed="true"] {
   border-color: var(--team);
   color: var(--team);
@@ -558,6 +580,41 @@
   }
 }
 @media (max-height: 600px) and (orientation: landscape) {
+  #panel.skirmish[open] {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 12px;
+    padding: 10px 12px;
+  }
+  #panel.skirmish h2 {
+    grid-column: span 2;
+    margin-bottom: 5px;
+  }
+  #panel.skirmish .teams {
+    grid-row: span 3;
+    gap: 6px;
+  }
+  #panel.skirmish .team {
+    gap: 5px;
+    font-size: 12px;
+    margin: 4px auto;
+  }
+  #panel.skirmish .teams p {
+    margin: 5px 0;
+  }
+  #panel.skirmish .primary {
+    align-self: start;
+    margin: 2px 0 6px;
+  }
+  #panel.skirmish .engagements small {
+    font-size: 11px;
+  }
+  .routes,
+  .engagements {
+    gap: 4px;
+    margin-bottom: 7px;
+  }
   .mark {
     width: 40%;
     left: 7%;

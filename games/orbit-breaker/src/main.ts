@@ -6,15 +6,16 @@ import { factions } from "./sector";
 import { createKeyboard } from "#shared/input/keyboard";
 import { siteVersion } from "#shared/ui/version";
 import { Board } from "./board";
-import { Battle, fleet, sites, reliefTime, type Station } from "./battle";
-import { craftFor, worlds } from "./art";
+import { Battle, fleet, reliefTime, type Station, type StationRole } from "./battle";
+import { craftFor, livery, opponentCraft, worlds } from "./art";
 import { chapters } from "./story";
 import { portrait } from "./portraits";
 
-import { el } from "./display";
+import { choice, el, element } from "./display";
 const board = new Board(el("map") as HTMLCanvasElement);
 const keyboard = createKeyboard();
 const dialog = document.querySelector<HTMLDialogElement>("#battle-menu")!;
+const construction = document.querySelector<HTMLDialogElement>("#construction")!;
 const heading = dialog.querySelector("h2")!;
 const soundtrack = new Soundtrack();
 window.addEventListener("click", () => soundtrack.unlock(), true);
@@ -68,7 +69,7 @@ function shortage(price: number) {
   soundtrack.play("warning");
 }
 function launch(i: number) {
-  if (dialog.open || battle.result || ships[i]!.disabled) return;
+  if (dialog.open || construction.open || battle.result || ships[i]!.disabled) return;
   const hull = fleet[i]!;
   if (!battle.canLaunch(hull)) return;
   if (battle.buy(hull)) {
@@ -97,27 +98,54 @@ function description(t: Station) {
   const label = t.level === 0 ? "Build" : t.level < battle.levelLimit(t) ? "Upgrade" : "Max level";
   const level = Math.min(battle.levelLimit(t), t.level + 1);
   return (
-    label + " · " + t.site.kind + " · +" + battle.stationIncome(t) * level + "/s · " + battle.stationPower(t) * level + " damage per hit"
+    label +
+    " · " +
+    (t.level ? t.role : t.site.kind) +
+    " · +" +
+    battle.stationIncome(t) * level +
+    "/s · " +
+    battle.stationPower(t) * level +
+    " damage per hit"
   );
 }
-const buttons = sites.map((site, i) => {
+function construct(t: Station, role: StationRole) {
+  if (!battle.build(t, role)) return shortage(t.site.price);
+  message(role + (t.level === 1 ? " built" : " upgraded") + " · +" + battle.stationIncome(t) + " credits/s");
+  soundtrack.play("build");
+}
+function chooseStation(t: Station) {
+  const options = el("options");
+  options.replaceChildren();
+  setText("site-title", t.site.kind + " · " + t.site.price + " credits");
+  for (const role of ["Outpost", "Refinery", "Battery"] as const) {
+    const stats = "+" + battle.stationIncome(t, role) + " credits/s · " + battle.stationPower(t, role) + " damage per hit";
+    options.append(
+      choice(role, stats, () => {
+        construction.close();
+        construct(t, role);
+      }),
+    );
+  }
+  soundtrack.pause(true);
+  construction.showModal();
+}
+el("cancel-build").onclick = () => construction.close();
+construction.onclose = () => soundtrack.pause(false);
+const buttons = battle.stations.map((_, i) => {
   const btn = document.createElement("button");
   btn.className = "site";
-  btn.style.left = site.x / 12 + "%";
-  btn.style.top = site.y / 5.5 + "%";
-  btn.style.setProperty("--radius", String(site.radius + 5 + (i === 5 ? 9 : 0)));
   btn.onmouseenter = () => (selected = i);
   btn.onmouseleave = () => (selected = -1);
   btn.onclick = () => {
     const t = battle.stations[i]!;
+    const site = t.site;
     if (battle.blocked(t) || !battle.controls(t) || t.level >= battle.levelLimit(t)) {
       message(description(t));
       return;
     }
-    if (battle.build(t)) {
-      message(site.kind + (t.level === 1 ? " occupied" : " upgraded") + " · +" + battle.stationIncome(t) + " credits/s");
-      soundtrack.play("build");
-    } else shortage(site.price);
+    if (battle.credits < site.price) shortage(site.price);
+    else if (!t.level && (battle.mission?.rank ?? 6) >= 2) chooseStation(t);
+    else construct(t, t.role);
   };
   el("board").append(btn);
   return btn;
@@ -158,8 +186,44 @@ function guide() {
   else if (battle.elapsed < 16) radio("Mara", chapters.patrol.lines[1]![1]);
   else radio("Finn", chapters.patrol.lines[2]![1], "finn");
 }
+function preview() {
+  const bar = el("preview");
+  bar.hidden = battle.training || !battle.away.hp || !!battle.result;
+  if (bar.hidden) return;
+  const enemy = battle.mission?.enemy ?? "terran";
+  const label = battle.wave ? "Next" : "First";
+  bar.replaceChildren(element("span", label));
+  const groups = [];
+  for (const [i, hull] of fleet.entries()) {
+    const count = battle.upcoming.filter((entry) => entry.hull === hull && !entry.boss).length * hull.count;
+    if (!count) continue;
+    const image = enemy === battle.player ? opponentCraft(livery[enemy])[i]! : craftFor(i, enemy);
+    const icon = element("canvas");
+    icon.width = image.width;
+    icon.height = image.height;
+    icon.getContext("2d")!.drawImage(image, 0, 0);
+    bar.append(icon, String(count));
+    groups.push(count + " " + hull.name + (count > 1 && hull.count === 1 ? "s" : ""));
+  }
+  if (battle.upcoming.some((entry) => entry.boss)) {
+    groups.push("Brood carrier");
+    bar.append(element("b", "BOSS"));
+  }
+  bar.title = label + " wave · " + groups.join(", ");
+  bar.setAttribute("aria-label", bar.title);
+}
+let firstCapture = false;
+function convoyStatus() {
+  const next = battle.nextFreighter;
+  const launch = next === null ? "All launched" : "Launch in " + Math.ceil(next) + "s";
+  return "Escort 2 of 3 · " + launch + " · " + battle.lost + " lost";
+}
 function status() {
   if (!el("guidance").hidden) guide();
+  if (!boost.hidden) {
+    boost.disabled = !battle.canBoost;
+    setText("boost", battle.boostTime > 0 ? Math.ceil(battle.boostTime) + "s" : "Boost");
+  }
   if (!strike.hidden) {
     strike.disabled = !battle.wave || battle.strikeCooldown > 0;
     setText("strike", battle.strikeCooldown > 0 ? Math.ceil(battle.strikeCooldown) + "s" : "Strike");
@@ -167,7 +231,16 @@ function status() {
   setText("balance", String(Math.floor(battle.credits)));
   setText("rate", "+" + battle.income + "/s");
   setText("wave", "WAVE " + String(battle.wave || 1).padStart(2, "0"));
-  setText("time", started ? "00:" + String(Math.ceil(battle.remaining)).padStart(2, "0") : "READY");
+  setText(
+    "time",
+    battle.result
+      ? "END"
+      : !battle.away.hp
+        ? "CORE DOWN"
+        : started
+          ? "00:" + String(Math.ceil(battle.remaining)).padStart(2, "0")
+          : "READY",
+  );
   setText("order", battle.pending ? battle.pending + " queued" : started ? "Click to launch" : "Click to queue");
   setText(
     "tip",
@@ -177,20 +250,30 @@ function status() {
         ? description(battle.stations[selected]!)
         : hoverShip !== -1
           ? fleet[hoverShip]!.role
-          : !started && el("guidance").hidden
-            ? "Build on + · Queue ships · Start"
-            : "",
+          : battle.mission?.convoy
+            ? convoyStatus()
+            : !started && el("guidance").hidden
+              ? battle.mission?.invasion
+                ? "Queue ships · Advance to claim sites"
+                : "Build on + · Queue ships · Start"
+              : "",
   );
   for (const [id, u] of [
     ["home", battle.home],
     ["away", battle.away],
   ] as const) {
     const node = el(id);
-    const value = u.hp + " / " + u.maxHp;
+    if (u === battle.home && battle.mission?.invasion && node.dataset.x !== String(u.x)) {
+      node.style.left = u.x / 12 + "%";
+      node.style.setProperty("--core-y", u.y / 5.5 + "%");
+      node.dataset.x = String(u.x);
+    }
+    const gate = id === "away" && battle.mission?.convoy;
+    const value = gate ? battle.delivered + " / 2 safe" : u.hp + " / " + u.maxHp;
     const label = node.querySelector("span")!;
     if (label.textContent !== value) {
       label.textContent = value;
-      node.querySelector("i")!.style.width = (u.hp / u.maxHp) * 100 + "%";
+      node.querySelector("i")!.style.width = (gate ? battle.delivered / 2 : u.hp / u.maxHp) * 100 + "%";
     }
   }
   ships.forEach((s, i) => s.classList.toggle("short", battle.credits < fleet[i]!.price));
@@ -203,7 +286,14 @@ function status() {
     if (btn.dataset.key !== key) {
       btn.hidden = !limit && !enemy;
       if (btn.dataset.key === "enemy") message(limit && !neutral ? "Moon secured · Select + to build" : "Moon cleared");
-      if (btn.dataset.key === "neutral" && limit) message(t.site.kind + " secured · Select + to build");
+      if (btn.dataset.key === "neutral" && limit) {
+        message(
+          !firstCapture && sortie?.campaign
+            ? "Finn · Site secured! Tap + to put our crew to work."
+            : t.site.kind + " secured · Select + to build",
+        );
+        firstCapture = true;
+      }
       btn.classList.toggle("neutral", neutral);
       if (btn.hidden && selected === i) selected = -1;
       btn.dataset.key = key;
@@ -217,20 +307,37 @@ function status() {
           : neutral
             ? "NEUTRAL"
             : t.level >= limit
-              ? "<b>LV " + t.level + "</b>"
-              : (t.level ? "<b>↑</b>" : "<b>+</b>") + coin + t.site.price) +
+              ? "<b>" + (t.role === "Outpost" ? "LV" : t.role === "Refinery" ? "REF" : "BAT") + " " + t.level + "</b>"
+              : (t.level ? "<b>" + (t.role === "Outpost" ? "" : t.role[0]) + "↑</b>" : "<b>+</b>") + coin + t.site.price) +
         "</span>";
     }
     btn.classList.toggle("short", !neutral && !enemy && t.level < limit && battle.credits < t.site.price);
   });
 }
 function show(help = false) {
+  const base = battle.mission?.invasion ? "mothership" : "core";
+  setText(
+    "objective",
+    battle.mission?.convoy
+      ? "Escort two of the three gold freighters to the gate. Losing two ships from the convoy or your core ends the mission."
+      : "Protect your " + base + " and destroy the enemy core" + (battle.mission?.boss ? " and brood carrier." : "."),
+  );
+  setText(
+    "ability-help",
+    boost.hidden
+      ? ""
+      : "Boost speeds warships up by 75% for four seconds, once per wave. The icons under the timer show the incoming fleet.",
+  );
   heading.textContent = battle.result ?? (help ? "How to play" : "Battle paused");
   el("instructions").hidden = !help;
   el("summary").hidden = !battle.result;
   setText(
     "summary",
-    (battle.result === "Victory" ? "Enemy core destroyed." : "Your core fell.") +
+    (battle.mission?.convoy
+      ? battle.delivered + " delivered · " + battle.lost + " lost."
+      : battle.result === "Victory"
+        ? "Enemy core destroyed."
+        : "Your " + base + " fell.") +
       " Wave " +
       battle.wave +
       " · " +
@@ -252,7 +359,12 @@ function show(help = false) {
       : "Advance past a neutral site to take control. The hostile moon must also lose its station. Only secured sites can build.",
   );
   setText("withdraw", battle.training ? "Leave drill" : sortie?.campaign ? "Retreat · Accept defeat" : "Return to title");
-  setText("briefing", battle.result ? "" : sortie!.briefing);
+  const advice = battle.mission?.convoy
+    ? "Launch frigates ahead of the freighters to draw enemy fire."
+    : battle.mission?.invasion
+      ? "Lead with fighters. Build a refinery when you reach the first asteroid."
+      : "Try an asteroid refinery with escorts, then save for a dreadnought.";
+  setText("briefing", battle.result === "Defeat" ? advice : battle.result ? "" : sortie!.briefing);
   if (!battle.result) soundtrack.pause(true);
   setText("close", battle.result ? "Play again" : started ? "Resume" : "Got it");
   dialog.showModal();
@@ -273,15 +385,29 @@ function campaignResult() {
     "outcome",
     (battle.training ? (won ? "Flight certified" : "Drill incomplete") : battle.result!) + " · " + Math.floor(battle.elapsed) + "s",
   );
-  setText("reward", retry ? "Your pilots and station are safe." : reward ? "Unlocked · " + reward : sortie!.title);
+  const narrow = won && battle.home.hp <= battle.home.maxHp * 0.2;
+  setText(
+    "reward",
+    retry
+      ? "Your pilots and station are safe."
+      : (narrow ? "Finn · We made it on fumes! " : "") + (reward ? "Unlocked · " + reward : sortie!.title),
+  );
   el("retry").hidden = !retry;
 }
 function debrief(visible: boolean) {
   el("orders").hidden = el("back").hidden = el("speed").hidden = el("help").hidden = el("board").inert = visible;
   el("debrief").hidden = !visible;
   strike.hidden = visible || !battle.mission?.tech.includes("orbital");
+  boost.hidden = visible || (battle.mission?.rank ?? 6) < 2;
 }
 let muted = false;
+const boost = el("boost") as HTMLButtonElement;
+boost.onclick = () => {
+  if (battle.boost()) {
+    soundtrack.play("launch");
+    message("Fleet boost · +75% speed");
+  }
+};
 const strike = el("strike") as HTMLButtonElement;
 strike.onclick = () => {
   if (battle.strike()) {
@@ -292,19 +418,32 @@ strike.onclick = () => {
 function reset() {
   dialog.close();
   const order = sortie!;
-  battle = new Battle(order.mission, order.player);
+  battle = new Battle(order.mission, order.player, order.layout);
+  firstCapture = false;
+  preview();
   finale = accumulator = planningTime = lastShot = 0;
   el("tactical").inert = false;
   speed = 1;
   setText("speed", "1×");
   debrief(false);
-  setText("target-name", battle.training ? "DRILL CORE" : "ENEMY CORE");
+  setText("home-name", battle.mission?.invasion ? "MOTHERSHIP" : "YOUR CORE");
+  delete el("home").dataset.x;
+  el("home").style.removeProperty("left");
+  el("home").style.setProperty("--core-y", battle.home.y / 5.5 + "%");
+  el("away").style.setProperty("--core-y", battle.away.y / 5.5 + "%");
+  setText("target-name", battle.mission?.convoy ? "JUMP GATE" : battle.training ? "DRILL CORE" : "ENEMY CORE");
   go.disabled = false;
   go.classList.remove("guide-step");
   ships[0]!.disabled = false;
   ships[0]!.classList.remove("guide-step");
   buttons[0]!.classList.remove("guide-step");
-  for (const btn of buttons) delete btn.dataset.key;
+  buttons.forEach((btn, i) => {
+    const site = battle.stations[i]!.site;
+    btn.style.left = site.x / 12 + "%";
+    btn.style.top = site.y / 5.5 + "%";
+    btn.style.setProperty("--radius", String(site.radius + 5 + (site.fort ? 9 : 0)));
+    delete btn.dataset.key;
+  });
   ships.forEach((s, i) => {
     const hull = fleet[i]!;
     s.hidden = !battle.canLaunch(hull);
@@ -317,8 +456,13 @@ function reset() {
   });
   el("home").style.color = factions[order.player].color;
   const enemy = order.mission?.enemy;
-  el("away").style.color =
-    enemy && enemy !== order.player ? factions[enemy].color : order.player === "hollow" ? factions.terran.color : "#ff7182";
+  el("away").style.color = order.mission?.convoy
+    ? "#ffda69"
+    : enemy && enemy !== order.player
+      ? factions[enemy].color
+      : order.player === "hollow"
+        ? factions.terran.color
+        : "#ff7182";
   soundtrack.pause(false);
   soundtrack.setScene("planning", enemy ?? order.player);
   muted = bridge.muted;
@@ -328,8 +472,13 @@ function reset() {
   hoverShip = -1;
   setText("toast", "");
   el("guidance").hidden = !battle.training && order.mission?.rank !== 1;
-  if (order.campaign) message(order.title);
-  else message("Advance to secure neutral sites");
+  message(
+    battle.training
+      ? order.title
+      : battle.mission?.convoy
+        ? "Escort two gold freighters to the jump gate"
+        : (order.campaign ? order.title + " · " : "") + battle.layout.name,
+  );
   control();
   status();
 }
@@ -341,6 +490,7 @@ function leave(won: boolean) {
   sortie = null;
   dialog.close();
   el("tactical").hidden = true;
+  board.release();
   soundtrack.pause(false);
   bridge.returnFromBattle(order, won);
 }
@@ -378,12 +528,12 @@ go.onclick = () => {
   }
   started = true;
   control();
-  message("Wave 1 incoming");
+  message(battle.mission?.boss ? "Mara · Carrier inbound. Destroy it and the core!" : "Wave 1 incoming");
   soundtrack.play("launch");
 };
 control();
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && sortie && started && !battle.result && !dialog.open) show();
+  if (document.hidden && sortie && started && !battle.result && !dialog.open && !construction.open) show();
 });
 let finale = 0,
   previous = performance.now(),
@@ -410,9 +560,12 @@ function frame(now: number) {
     }
   }
   if (now >= messageUntil) setText("toast", "");
-  if (!started && !dialog.open) planningTime += elapsed;
-  if (started && !battle.result && !dialog.open) {
+  const paused = dialog.open || construction.open;
+  if (!started && !paused) planningTime += elapsed;
+  if (started && !battle.result && !paused) {
     const wave = battle.wave;
+    const delivered = battle.delivered;
+    const lost = battle.lost;
     const before = battle.elapsed;
     accumulator += elapsed * speed;
     while (accumulator >= 1 / 60) {
@@ -422,7 +575,16 @@ function frame(now: number) {
     if (battle.ships.some((s) => s.deployedAt > before && s.side === 1 && s.hull === fleet[2])) soundtrack.play("heavy");
     soundtrack.setScene(battle.effects.length ? "combat" : "battle", theme);
     if (battle.home.flash > 0 && battle.home.hp < battle.home.maxHp * 0.4) soundtrack.play("warning");
-    if (battle.wave !== wave && wave) message("Wave " + battle.wave + " incoming");
+    if (battle.wave !== wave) {
+      preview();
+      if (wave) message("Wave " + battle.wave + " incoming");
+    }
+    if (battle.delivered > delivered) message("Freighter safe · " + battle.delivered + " / 2 delivered");
+    if (battle.lost > lost) message("Freighter lost · " + battle.lost + " / 2 lost");
+    if (!battle.away.hp && !battle.result && !el("preview").hidden) {
+      preview();
+      message("Mara · Finish the carrier!", 4000);
+    }
     const ally = battle.mission?.ally;
     if (ally && before < reliefTime && battle.elapsed >= reliefTime) {
       soundtrack.play("transmission");
@@ -437,13 +599,14 @@ function frame(now: number) {
       lastShot = now;
     }
     if (battle.result) {
+      preview();
       soundtrack.setScene(battle.result === "Victory" ? "victory" : "defeat", theme);
       if (sortie.campaign) campaignResult();
       el("tactical").inert = true;
       soundtrack.play("burst");
     }
   }
-  if (dialog.open || !el("debrief").hidden) {
+  if (paused || !el("debrief").hidden) {
     if (board.needsRedraw) board.draw(battle, planningTime + battle.elapsed + finale, selected, finale);
   } else {
     status();

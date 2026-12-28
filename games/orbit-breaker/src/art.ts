@@ -298,6 +298,47 @@ export function craft(model: number, team: number) {
 }
 const hulls = [patterns, patterns, prisms, foundry, brood];
 export const vessels = hulls.map((models, team) => models.map((rows) => paintCraft(rows, team)));
+export const freighter = paintCraft(
+  [
+    "....44444.44444.44444",
+    "..377787737778737778773",
+    "88769666476966647696664..344",
+    "997676664767666476766642467788",
+    "8866555546655554665555434666553",
+    "...11111111111111111111234566653",
+    "87666666677777777777777778889998",
+  ],
+  3,
+);
+const carriers = new Map<number, HTMLCanvasElement>();
+export function mothership(team: number) {
+  const cached = carriers.get(team);
+  if (cached) return cached;
+  const image = paintCraft(
+    [
+      ".........6777888",
+      ".....44667777766653333",
+      "...466654444566666666633333",
+      "..37554453334444555566666666778",
+      "8877333222222322333344445555555554",
+      "99664446787787877877867777666666666",
+      "88623334444444445555544444443333222",
+      "..12333211111222223333222211111",
+      "...234544444554443333221",
+      "8877433334444455554444433333322222",
+      "997654444677765555555556666777777788",
+      "886533333566665544443333444433333333",
+      "...2112333333322233322222",
+      "....2333444555555443333333322222",
+      "...3766666677877766666655555555554",
+      "8877755554444444444555555555566666666",
+      "99766666666778888777777777777888888888",
+    ],
+    team,
+  );
+  carriers.set(team, image);
+  return image;
+}
 export const livery = { terran: 0, veyra: 2, scrap: 3, hollow: 4 };
 const mirrors = new Map<number, HTMLCanvasElement[]>();
 export function opponentCraft(team: number) {

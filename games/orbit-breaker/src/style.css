@@ -116,8 +116,39 @@ nav {
   gap: 0.65vw;
 }
 .wave {
+  display: grid;
+  grid-template-columns: auto auto auto;
   border-left: 2px solid var(--stroke);
   padding-left: 2.5vw;
+}
+.stats .wave {
+  row-gap: 1px;
+}
+#preview {
+  grid-column: 1 / -1;
+  gap: 3px;
+  color: #ffccd8;
+  font-size: clamp(11px, 0.94vw, 15px);
+}
+#preview span {
+  color: var(--dim);
+}
+#preview canvas {
+  height: 1.15em;
+  width: auto;
+  transform: scaleX(-1);
+}
+#boost {
+  background: #193357;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: var(--cyan);
+  min-width: 6ch;
+  min-height: 34px;
+}
+#boost:disabled {
+  color: var(--dim);
+  background: #171931;
 }
 .money,
 .price,
@@ -211,7 +242,7 @@ main {
   letter-spacing: 0.05em;
 }
 .base {
-  top: calc(50% + 98 * var(--u));
+  top: calc(var(--core-y, 50%) + 74 * var(--u) + clamp(17px, 1.7vw, 29px));
   color: var(--cyan);
   text-shadow: 0 2px 3px #03031c;
 }
@@ -503,6 +534,48 @@ dialog {
 dialog::backdrop {
   background: #05051bbd;
 }
+#options {
+  display: grid;
+  gap: 8px;
+}
+#options button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  border: 1px solid var(--stroke);
+  background: #23284c;
+  border-radius: 6px;
+  padding: 9px 14px;
+}
+#options button:is(:hover, :focus-visible) {
+  border-color: var(--mint);
+}
+#options b {
+  color: var(--mint);
+}
+#options button:nth-child(2) b {
+  color: var(--gold);
+}
+#options button:last-child b {
+  color: #ff9aab;
+}
+#cancel-build {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 6px;
+}
+@media (max-height: 390px) {
+  #construction {
+    padding: 10px;
+  }
+  #site-title {
+    margin-bottom: 8px;
+    font-size: 19px;
+  }
+  #options button {
+    padding: 5px 10px;
+  }
+}
 h2 {
   margin: 0 0 16px;
   font:
@@ -632,9 +705,6 @@ button:active {
     font-size: 12px;
     padding: 6px 3px;
   }
-  #tactical:has(#strike:not([hidden])) #time {
-    display: none;
-  }
 }
 @media (max-width: 635px) {
   #debrief button {
@@ -666,6 +736,7 @@ button:active {
     gap: 1vw;
   }
   .wave {
+    grid-template-columns: auto auto;
     padding-left: 1.5vw;
   }
   .wave svg {
@@ -688,6 +759,28 @@ button:active {
     flex-direction: column;
     height: 72px;
     font-size: 12px;
+  }
+}
+@media (max-width: 530px) {
+  header:has(#boost:not([hidden])) {
+    height: 76px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 36px 36px;
+    column-gap: 2vw;
+  }
+  header:has(#boost:not([hidden])) .stats {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-evenly;
+  }
+  header:has(#boost:not([hidden])) nav {
+    justify-content: end;
+    gap: 2vw;
+    font-size: 13px;
+  }
+  #boost {
+    min-height: 29px;
   }
 }
 /* A temporary three-button navigation bar can cover controls without resizing the viewport. */
@@ -728,18 +821,34 @@ button:active {
     transform: translate(-50%, -50%) rotate(90deg);
   }
   .base {
-    top: calc(50% + 125 * var(--u));
+    top: calc(var(--core-y, 50%) + 125 * var(--u));
     font-size: 9px;
-  }
-  #tip {
-    bottom: 1%;
   }
 }
 
-@container (aspect-ratio >= 1.23) and (height < 350px) {
-  #tip {
-    left: 16%;
-    max-width: 28%;
+@media (orientation: portrait), (max-height: 530px) {
+  main {
+    margin-bottom: 30px;
+  }
+  #tip,
+  #toast {
+    top: auto;
+    bottom: -27px;
+    font-size: 11px;
+    line-height: 12px;
+    padding: 1px 5px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    min-height: 20px;
+  }
+  #tip:has(+ #toast:not(:empty)) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 720px) and (min-width: 636px) {
+  #logo {
+    display: none;
   }
 }
 [hidden] {

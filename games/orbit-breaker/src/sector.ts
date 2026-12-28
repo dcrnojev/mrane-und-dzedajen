@@ -42,13 +42,15 @@ export const techCosts = [3, 5, 8];
 export const promotions = [
   ["Cadet", "Fighters and one station at Kestrel"],
   ["Patrol", "Fighters and a second station site"],
-  ["Escort", "Frigates and a moon station"],
+  ["Escort", "Frigates, moon stations, station roles and fleet boost"],
   ["Veterans", "Fighters gain 25% hull and damage. Stations can upgrade to level 2."],
   ["Siege", "Dreadnoughts and a second asteroid site"],
   ["Vanguard", "Frigates gain 25% hull and damage. Both frontline sites open."],
   ["Flagship", "Dreadnoughts gain 25% hull and damage."],
 ] as const;
 export interface Mission {
+  invasion?: boolean;
+  convoy?: boolean;
   ally?: Rival;
   adaptation?: number;
   rank?: number;

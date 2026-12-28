@@ -162,7 +162,7 @@ export function settle(c: Campaign) {
   reveal(c);
   for (const f of rivals) if (!territory(c, f).length) c.treaty[f] = false;
   if (!territory(c).length) c.result = "Defeat";
-  else if (c.invasion && occupation(c) && coalition(c) >= 7 && !territory(c, "hollow").length) c.result = "Victory";
+  else if (!c.encounter && c.invasion && occupation(c) && coalition(c) >= 7 && !territory(c, "hollow").length) c.result = "Victory";
 }
 export function ready(c: Campaign) {
   return !c.result && !c.encounter;
@@ -291,6 +291,7 @@ export function mission(c: Campaign): Mission {
   const stage = opening ? 0 : boss ? 3 : c.rank < 3 ? 1 : c.rank < 5 ? 2 : 3;
   const strength = (defending ? count : target.fleet) + danger;
   return {
+    invasion: !defending && c.rank >= 2,
     stage,
     ally,
     adaptation: c.adaptation,

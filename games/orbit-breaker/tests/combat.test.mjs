@@ -1,13 +1,93 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Battle, Ship, fleet, laneLength } from "../src/battle.ts";
+import "./resolve.mjs";
 import { factions } from "../src/sector.ts";
+import { layouts, missionLayout } from "../src/layouts.ts";
 
+const { Battle, Ship, fleet, laneLength } = await import("../src/battle.ts");
 const duel = { enemy: "terran", strength: 3, defense: 0, tech: [], terrain: -1, boss: false };
 const [fighters, frigate, dreadnought] = fleet;
 function advance(battle, seconds) {
   for (let i = 0; i < 60 * seconds && !battle.result; i++) battle.tick(1 / 60);
 }
+
+test("the wave preview counts the ships that actually arrive, including scouts, escorts and the carrier", () => {
+  for (const [options, expected] of [
+    [duel, [fighters, fighters, fighters, fighters, fighters, fighters]],
+    [{ ...duel, stage: 1 }, [fighters, fighters, fighters]],
+    [{ ...duel, enemy: "veyra" }, [fighters, fighters, fighters, frigate]],
+    [{ ...duel, boss: true, stage: 3 }, [dreadnought, fighters, fighters, fighters, fighters, fighters, fighters]],
+  ]) {
+    const b = new Battle(options);
+    const preview = b.upcoming;
+    assert.deepEqual(
+      preview.flatMap(({ hull }) => Array(hull.count).fill(hull)),
+      expected,
+    );
+    assert.equal(
+      preview.some((order) => order.boss),
+      options.boss,
+    );
+    advance(b, 4);
+    assert.deepEqual(
+      b.ships.map((s) => s.hull),
+      expected,
+    );
+    assert.notEqual(b.upcoming, preview);
+    assert.ok(!b.upcoming.some((order) => order.boss));
+  }
+});
+
+test("an invading fleet secures its first site and the mothership advances the launch point", () => {
+  for (const layout of layouts) {
+    const b = new Battle({ ...duel, invasion: true }, "terran", layout);
+    assert.ok(b.stations.every((station) => !b.build(station)));
+    assert.ok(b.buy(fighters));
+    const origin = b.home.x;
+    advance(b, 2);
+    assert.ok(b.build(b.stations[0]));
+    advance(b, 4);
+    assert.ok(b.home.x > origin && b.home.x < b.stations[0].site.x);
+    assert.ok(b.buy(frigate));
+    b.tick(1 / 60);
+    assert.ok(b.ships.find((s) => s.side === 1 && s.hull === frigate).x > b.home.x);
+  }
+});
+
+test("boost runs on simulation time and replenishes once at the next wave", () => {
+  const b = new Battle();
+  assert.ok(!b.boost());
+  b.buy(fighters);
+  b.tick(1 / 60);
+  assert.ok(b.boost() && !b.boost());
+  const ship = b.ships[0];
+  const path = ship.path;
+  advance(b, 1);
+  assert.ok(Math.abs(ship.path - path - 85 * 1.75) < 0.001);
+  advance(b, 3.1);
+  assert.equal(b.boostTime, 0);
+  assert.ok(!b.boost());
+  advance(b, 17);
+  assert.equal(b.wave, 2);
+  assert.ok(b.boost());
+});
+
+test("Noctis requires both targets even when orbital fire takes the core first", () => {
+  for (const coreFirst of [true, false]) {
+    const b = new Battle({ ...duel, boss: true, stage: 3, tech: ["orbital"] });
+    advance(b, 1);
+    const carrier = b.ships.find((s) => s.boss);
+    const [first, last] = coreFirst ? [b.away, carrier] : [carrier, b.away];
+    first.hp = 1;
+    assert.ok(b.strike());
+    b.tick(1 / 60);
+    assert.equal(first.hp, 0);
+    assert.equal(b.result, null);
+    last.hp = 0;
+    b.tick(1 / 60);
+    assert.equal(b.result, "Victory");
+  }
+});
 
 test("classic opening keeps the same budget, fort, waves and defeat state", () => {
   const b = new Battle();
@@ -35,6 +115,41 @@ test("garrison, local batteries and mining apply to the selected world and aster
   assert.ok(b.build(b.stations[0]));
   assert.equal(b.income, 13);
   assert.equal(b.credits, 15);
+});
+
+test("choosing a role spends the quoted price once and upgrades keep the same trade-off", () => {
+  const b = new Battle({ ...duel, terrain: 2, tech: ["mining"] });
+  const rock = b.stations[2],
+    planet = b.stations[0];
+  assert.ok(b.build(rock, "Refinery"));
+  assert.equal(b.credits, 180);
+  assert.equal(b.income, 9);
+  assert.equal(b.stationPower(rock), 4);
+  assert.ok(!b.build(rock, "Battery"));
+  assert.ok(b.build(planet, "Battery"));
+  assert.equal(b.stationPower(planet), 15);
+  assert.equal(b.income, 10);
+  assert.ok(b.build(rock));
+  assert.equal(b.income, 14);
+  assert.equal(b.credits, 15);
+  assert.ok(!b.build(planet));
+  const patrol = new Battle({ ...duel, rank: 1 });
+  assert.ok(!patrol.build(patrol.stations[0], "Battery"));
+  assert.equal(patrol.credits, 240);
+});
+
+test("a fighter blocked by a firing dreadnought changes lane to get within range", () => {
+  const b = new Battle();
+  const lead = new Ship(1, dreadnought, 500, 0, 100, 0);
+  const escort = new Ship(1, fighters, 471, 0, 100, 0);
+  const target = new Ship(-1, dreadnought, 640, 0, 100, 0);
+  b.ships.push(lead, escort, target);
+  b.remaining = 30;
+  advance(b, 9);
+  assert.equal(escort.path, 471);
+  advance(b, 3);
+  assert.notEqual(escort.offset, 0);
+  assert.ok(escort.path > lead.path && escort.reload > 0);
 });
 
 test("orbital fire bypasses linked shields, pays salvage once and recharges in battle time", () => {
@@ -111,16 +226,49 @@ function siege(b, orders, homePlanet = false) {
   return b.result;
 }
 
-test("every faction matchup has a winning opening in Skirmish", () => {
-  for (const player of Object.keys(factions))
-    for (const enemy of Object.keys(factions)) {
-      const openings = [[dreadnought], [frigate], [fighters, dreadnought], [dreadnought, fighters, frigate]];
-      const won = openings.some((orders) =>
-        [false, true].some((planet) => siege(new Battle({ ...duel, enemy }, player), orders, planet) === "Victory"),
-      );
-      assert.ok(won, player + " vs " + enemy);
-    }
+test("the drill and first patrol keep the original route before the campaign opens up", () => {
+  const patrol = { ...duel, terrain: 4, rank: 1, stage: 1 };
+  assert.equal(missionLayout({ ...patrol, rank: 0, stage: 0 }), layouts[0]);
+  assert.equal(missionLayout(patrol), layouts[0]);
+  assert.notEqual(missionLayout({ ...patrol, rank: 2 }), layouts[0]);
+  assert.equal(missionLayout({ ...patrol, boss: true, stage: 3, rank: 6 }), layouts[2]);
 });
+
+for (const layout of layouts) {
+  test(layout.name + " connects the cores and puts every station within range of passing ships", () => {
+    const b = new Battle(undefined, "terran", layout);
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    assert.equal(distance(b.home, layout.along(0)), 0);
+    assert.equal(distance(b.away, layout.along(layout.laneLength)), 0);
+    assert.equal(b.stations.filter((station) => b.blocked(station)).length, 1);
+    assert.equal(distance(b.fort, layout.fort), 0);
+    for (const { site } of b.stations) {
+      const gap = Math.min(...layout.route.map((point) => distance(site, point)));
+      assert.ok(gap > site.radius + 22 && gap < site.range, site.kind);
+      if (site.fort) assert.ok(gap < fighters.range + 38);
+    }
+    // Territory control follows the furthest x coordinate reached by the fleet.
+    assert.ok(layout.route.every((point, i, route) => !i || point.x > route[i - 1].x));
+  });
+
+  test(layout.name + " has a winning opening for every Skirmish matchup", () => {
+    const openings = [
+      [dreadnought],
+      [frigate],
+      [fighters, dreadnought],
+      [dreadnought, fighters, frigate],
+      [frigate, dreadnought],
+      [fighters, frigate, dreadnought],
+    ];
+    for (const player of Object.keys(factions))
+      for (const enemy of Object.keys(factions)) {
+        const won = openings.some((orders) =>
+          [false, true].some((planet) => siege(new Battle({ ...duel, enemy }, player, layout), orders, planet) === "Victory"),
+        );
+        assert.ok(won, player + " vs " + enemy);
+      }
+  });
+}
 
 test("the brood carrier hatches a single escort at half hull, after the strike lands", () => {
   const b = new Battle({ ...duel, enemy: "hollow", tech: ["orbital"], boss: true });

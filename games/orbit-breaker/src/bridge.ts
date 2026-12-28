@@ -14,6 +14,7 @@ import {
   territory,
   income,
   build,
+  coalition,
   projects,
   destinations,
   move,
@@ -29,11 +30,14 @@ import {
 } from "./campaign";
 import { colony, opal, port, branches, factions, promotions, research, rivals, rift, type Faction, type Mission } from "./sector";
 import type { Hull } from "./battle";
+import { layouts, type Layout } from "./layouts";
+import { dispatch } from "./dispatch";
 import { chapters, answer, ending, rookHail } from "./story";
 import { load, save } from "./save";
 
 export interface Sortie {
   campaign: boolean;
+  layout?: Layout;
   mission?: Mission;
   player: Faction;
   title: string;
@@ -48,6 +52,11 @@ const targets = el("targets");
 const landing = el("landing");
 const modes = el("modes");
 const allFactions = Object.keys(factions) as Faction[];
+const engagements = {
+  Siege: "Start with two sites",
+  Invasion: "Command a mothership",
+  Convoy: "Escort two freighters",
+};
 
 export class Bridge {
   private sound: Soundtrack;
@@ -178,8 +187,13 @@ export class Bridge {
     el("bridge").hidden = true;
     this.launch(order);
   }
-  private skirmish(player: Faction = "terran", enemy: Faction = "terran") {
-    this.window("Skirmish", true, "wide");
+  private skirmish(
+    player: Faction = "terran",
+    enemy: Faction = "terran",
+    layout: Layout = layouts[0],
+    mode: keyof typeof engagements = "Siege",
+  ) {
+    this.window("Skirmish", true, "wide skirmish");
     const teams = element("div", "", "teams");
     for (const side of ["Your fleet", "Opposition"]) {
       const left = side === "Your fleet";
@@ -187,7 +201,7 @@ export class Bridge {
       const column = element("div");
       column.append(element("small", side));
       for (const id of allFactions) {
-        const btn = button("", () => (left ? this.skirmish(id, enemy) : this.skirmish(player, id)), "team");
+        const btn = button("", () => this.skirmish(left ? id : player, left ? enemy : id, layout, mode), "team");
         btn.setAttribute("aria-pressed", String(id === faction));
         btn.style.setProperty("--team", factions[id].color);
         btn.append(face(id), element("b", factions[id].name));
@@ -196,22 +210,80 @@ export class Bridge {
       column.append(element("p", !left && faction === "terran" ? "Standard attack waves with balanced escorts." : factions[faction].trait));
       teams.append(column);
     }
-    const classic = player === enemy && player === "terran";
-    panel.append(
-      teams,
-      button(
-        classic ? "Play classic siege" : "Play skirmish",
-        () =>
-          this.battle({
-            player,
-            campaign: false,
-            title: "Skirmish",
-            briefing: factions[player].name + " vs " + factions[enemy].name + ". " + factions[player].trait,
-            mission: classic ? undefined : { enemy, tech: [], strength: 3, defense: 0, boss: false, terrain: -1 },
-          }),
-        "primary",
-      ),
+    const maps = element("div", "", "routes");
+    const modes = element("div", "", "engagements");
+    const play = button(
+      "",
+      () => {
+        const classic = player === enemy && player === "terran" && mode === "Siege";
+        this.battle({
+          player,
+          layout,
+          campaign: false,
+          title: layout.name,
+          briefing: layout.name + " · " + factions[player].name + " vs " + factions[enemy].name + ". " + factions[player].trait,
+          mission: classic
+            ? undefined
+            : {
+                enemy,
+                tech: [],
+                strength: 3,
+                defense: 0,
+                boss: false,
+                terrain: -1,
+                invasion: mode === "Invasion",
+                convoy: mode === "Convoy",
+              },
+        });
+      },
+      "primary",
     );
+    const update = () => {
+      layouts.forEach((map, i) => maps.children[i]!.setAttribute("aria-pressed", String(map === layout)));
+      Object.keys(engagements).forEach((name, i) => modes.children[i]!.setAttribute("aria-pressed", String(mode === name)));
+      play.textContent =
+        mode === "Convoy"
+          ? "Escort convoy"
+          : mode === "Invasion"
+            ? "Launch invasion"
+            : layout === layouts[0] && player === enemy && player === "terran"
+              ? "Play classic siege"
+              : "Play skirmish";
+    };
+    for (const map of layouts) {
+      const option = button(map.name, () => {
+        layout = map;
+        update();
+      });
+      const chart = element("canvas");
+      chart.width = 240;
+      chart.height = 110;
+      const g = chart.getContext("2d")!;
+      g.scale(0.2, 0.2);
+      g.strokeStyle = "#b5baff";
+      g.lineWidth = 12;
+      g.beginPath();
+      for (const point of map.route) g.lineTo(point.x, point.y);
+      g.stroke();
+      for (const site of map.sites) {
+        g.fillStyle = site === map.fort ? "#ff7987" : "#b59aff";
+        g.beginPath();
+        g.arc(site.x, site.y, site.radius, 0, Math.PI * 2);
+        g.fill();
+      }
+      option.prepend(chart);
+      maps.append(option);
+    }
+    for (const name of Object.keys(engagements) as (keyof typeof engagements)[]) {
+      modes.append(
+        choice(name, engagements[name], () => {
+          mode = name;
+          update();
+        }),
+      );
+    }
+    update();
+    panel.append(teams, maps, modes, play);
   }
   recordResult(won: boolean, lead?: Hull["name"]) {
     const before = this.state.rank;
@@ -373,7 +445,10 @@ export class Bridge {
     const title = !c.rank ? "Flight training" : objective(c);
     const briefing = !c.rank
       ? "Run a drill against simulated targets. Your home is safe."
-      : (task.boss ? "Destroy the brood carrier and its core. " : "") + factions[task.enemy].trait;
+      : dispatch(c.stars[c.encounter!.to]!.name) +
+        " " +
+        (task.boss ? "Destroy the brood carrier and its core. " : "") +
+        factions[task.enemy].trait;
     this.battle({ campaign: true, mission: task, player: "terran", title, briefing });
   }
   private render() {
@@ -528,8 +603,6 @@ export class Bridge {
     inspector.replaceChildren(element("small", act(c), "kicker"), element("div", objective(c), "objective"));
     inspector.scrollTop = 0;
     if (!this.autosaved) inspector.append(element("strong", "Storage unavailable · Progress unsaved"));
-    if (!s) return;
-
     if (!c.rank) {
       inspector.append(element("h3", "Kestrel"), element("div", "One station · Fighter wing", "owner"));
       this.radio("distress");
@@ -541,10 +614,22 @@ export class Bridge {
       if (c.result === "Victory") inspector.append(button("Play final transmission", () => this.openMessage("heart"), "primary"));
       inspector.append(
         element("p", ending(c)),
-        element("small", "Turn " + c.turn + " · " + territory(c).length + " systems · " + c.tech.length + " technologies"),
+        element(
+          "small",
+          "Turn " +
+            c.turn +
+            " · " +
+            territory(c).length +
+            " Union systems · " +
+            (coalition(c) - territory(c).length) +
+            " allied · " +
+            c.tech.length +
+            " technologies",
+        ),
       );
       return;
     }
+    if (!s) return;
     if (c.encounter) {
       const { to, from, count, defending } = c.encounter;
       const task = mission(c);
@@ -569,7 +654,12 @@ export class Bridge {
         inspector.append(element("p", "Protect Opal’s miners. Build both + stations and keep launching fighters. Win to unlock frigates."));
       else {
         inspector.append(
-          element("small", "Enemy strength " + task.strength + "/5 · Core support +" + task.defense * 60),
+          element(
+            "small",
+            "Enemy strength " + task.strength + "/5 · " + (task.invasion ? "Mothership" : "Core") + " +" + task.defense * 60,
+          ),
+          element("p", dispatch(c.stars[to]!.name)),
+          element("small", task.invasion ? "Launch ships first. Advance to claim construction sites." : "Two construction sites secured."),
           element("p", factions[task.enemy].trait),
         );
         if (task.enemy === "hollow")
@@ -675,7 +765,7 @@ export class Bridge {
               "small",
               "One fleet can take a world. " +
                 (s.owner && s.owner !== "terran"
-                  ? "Extra fleets strengthen your core in battle."
+                  ? "Extra fleets add 60 health each to your base, up to 180."
                   : "Any fleets you leave behind can defend " + a.name + "."),
             ),
           );
@@ -877,7 +967,7 @@ export class Bridge {
       panel.append(
         element(
           "p",
-          "A fleet is a group of ships. The number beside a world counts its fleets. Move between linked worlds twice each turn. Extra attacking fleets add core health. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
+          "A fleet is a group of ships. The number beside a world counts its fleets. Move between linked worlds twice each turn. Extra attacking fleets strengthen your base. Supplies pay for fleets and buildings. Spend research to unlock permanent upgrades.",
         ),
       );
     if (c.invasion)

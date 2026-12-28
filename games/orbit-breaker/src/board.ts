@@ -1,10 +1,11 @@
-import { Battle, Ship, along, fleet, laneLength, route, type Effect, type Point, type Station, type Unit } from "./battle";
-import { clouds, cores, fragments, livery, opponentCraft, stars, stationFrame, vessels, worlds } from "./art";
+import { Battle, Ship, fleet, type Effect, type Point, type Station, type Unit } from "./battle";
+import { clouds, cores, fragments, freighter, livery, mothership, opponentCraft, stars, stationFrame, vessels, worlds } from "./art";
 import { factions } from "./sector";
 export const blue = "#52f5ff",
   red = "#ff526d";
 const shipWidths = [24, 37, 60];
 function shipWidth(ship: Ship) {
+  if (ship.freighter) return 68;
   if (ship.ally === "scrap") return 86;
   return ship.boss ? 125 : shipWidths[fleet.indexOf(ship.hull)]!;
 }
@@ -23,22 +24,31 @@ export class Board {
   private enemyColor = red;
   private playerColor = blue;
   needsRedraw = true;
+  private resized = true;
   private builds = new WeakMap<Station, { level: number; start: number }>();
   constructor(canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
-    const resize = () => {
-      const ratio = Math.min(devicePixelRatio, 2);
-      canvas.width = Math.round(canvas.clientWidth * ratio);
-      canvas.height = Math.round(canvas.clientHeight * ratio);
-      this.needsRedraw = true;
-      this.sx = canvas.width / 1200;
-      this.sy = canvas.height / 550;
-      this.scale = Math.min(this.sx, this.sy);
-      this.g.imageSmoothingEnabled = false;
-      canvas.parentElement!.style.setProperty("--u", String(this.scale / ratio) + "px");
-    };
-    resize();
-    new ResizeObserver(resize).observe(canvas);
+    new ResizeObserver(() => {
+      this.resized = this.needsRedraw = true;
+    }).observe(canvas);
+  }
+  release() {
+    this.g.canvas.width = this.g.canvas.height = 0;
+    this.resized = this.needsRedraw = true;
+  }
+  private resize() {
+    const canvas = this.g.canvas;
+    const ratio = Math.min(devicePixelRatio, 2);
+    const width = Math.round(canvas.clientWidth * ratio);
+    const height = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    this.sx = canvas.width / 1200;
+    this.sy = canvas.height / 550;
+    this.scale = Math.min(this.sx, this.sy);
+    this.g.imageSmoothingEnabled = false;
+    canvas.parentElement!.style.setProperty("--u", String(this.scale / ratio) + "px");
+    this.resized = false;
   }
   private sprite(image: HTMLCanvasElement, p: Point, w: number, angle = 0) {
     const g = this.g;
@@ -337,7 +347,7 @@ export class Board {
       g.translate((x - 1) * distance, (y - 1) * distance);
       g.rotate((i % 2 ? 1 : -1) * age * (2 + i * 0.5));
       g.globalAlpha = Math.min(1, fade * 2);
-      g.drawImage(image, x * 22, y * 22, 21, 21, -22, -22, 44, 44);
+      g.drawImage(image, (x * image.width) / 3, (y * image.height) / 3, image.width / 3, image.height / 3, -22, -22, 44, 44);
       g.restore();
     }
     for (let i = 0; i < 48; i++) {
@@ -354,7 +364,37 @@ export class Board {
     g.fillRect(-flash * 0.45, -1.5 * flash, flash * 0.9, 3 * flash);
     g.restore();
   }
-  private road(time: number) {
+  private belt() {
+    const g = this.g;
+    g.fillStyle = "#b0551529";
+    g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 197) % 1200;
+      const y = 510 - x * 0.4 + ((i * i * 31 + 7 * i) % 167) - 83;
+      const size = (6 + ((i * 13) % 21)) * this.scale;
+      g.drawImage(fragments[i % 2]!, x * this.sx, y * this.sy, size, size);
+    }
+  }
+  private gate(p: Point, time: number) {
+    const g = this.g;
+    this.glow(p, 95, "#ffcf5177");
+    g.save();
+    g.translate(p.x * this.sx, p.y * this.sy);
+    g.scale(this.scale, this.scale);
+    g.rotate(time * 0.55);
+    g.strokeStyle = "#ffe091";
+    g.lineWidth = 6;
+    for (let i = 0; i < 6; i++) {
+      g.rotate(Math.PI / 3);
+      g.beginPath();
+      g.arc(0, 0, 49, 0, 0.88);
+      g.stroke();
+      g.fillStyle = "#fffbe1";
+      g.fillRect(38, -3, 10, 6);
+    }
+    g.restore();
+  }
+  private road(time: number, { route, arrows }: Battle["layout"]) {
     const g = this.g;
     g.beginPath();
     for (const p of route) g.lineTo(p.x * this.sx, p.y * this.sy);
@@ -370,14 +410,13 @@ export class Board {
       g.stroke();
     }
     g.setLineDash([]);
-    for (let i = 100; i < laneLength - 55; i += 107) {
-      const p = along(i);
+    for (const p of arrows) {
       g.save();
       g.translate(this.sx * p.x, this.sy * p.y);
-      g.rotate(Math.atan2(this.sy * Math.sin(p.angle), this.sx * Math.cos(p.angle)) + (i > laneLength / 2 ? Math.PI : 0));
+      g.rotate(Math.atan2(this.sy * Math.sin(p.angle), this.sx * Math.cos(p.angle)) + (p.reversed ? Math.PI : 0));
       g.scale(this.scale, this.scale);
-      g.globalAlpha = 0.7 + Math.sin(time * 2 - i * 0.02) * 0.2;
-      g.strokeStyle = i > laneLength / 2 ? this.enemyColor : this.playerColor;
+      g.globalAlpha = 0.7 + Math.sin(time * 2 - p.path * 0.02) * 0.2;
+      g.strokeStyle = p.reversed ? this.enemyColor : this.playerColor;
       g.lineWidth = 3;
       g.beginPath();
       for (const x of [-4, 2]) {
@@ -391,6 +430,7 @@ export class Board {
   }
   draw(b: Battle, time: number, focus: number, finaleSeconds = 0) {
     const g = this.g;
+    if (this.resized) this.resize();
     if (!this.scale) return;
     this.needsRedraw = false;
     const enemy = b.mission?.enemy ?? "terran";
@@ -401,7 +441,8 @@ export class Board {
     this.playerColor = factions[b.player].color;
     this.enemyColor = mirror ? (b.player === "hollow" ? blue : red) : factions[enemy].color;
     g.drawImage(stars, 0, 0, g.canvas.width, g.canvas.height);
-    this.road(time);
+    if (b.mission?.convoy) this.belt();
+    this.road(time, b.layout);
     const target = b.stations[focus];
     if (target) {
       g.beginPath();
@@ -441,18 +482,32 @@ export class Board {
         this.bar(b.fort, p.radius + 8, 78);
       }
     }
+    const flagship = b.mission?.invasion ? mothership(home) : cores[home]!;
     for (const u of [b.home, b.away]) {
       if (!u.hp) continue;
+      if (u === b.away && b.mission?.convoy) {
+        this.gate(u, time);
+        continue;
+      }
       const color = u.side === 1 ? this.playerColor : this.enemyColor;
       this.glow(u, 110, color + "60");
-      this.sprite(cores[u.side === 1 ? home : away]!, u, 137);
+      this.sprite(u.side === 1 ? flagship : cores[away]!, u, 137);
       this.glow(u, 40, u.flash > finaleSeconds ? "#ffffff" : color + "9b");
     }
     for (const ship of b.ships) {
       const model = fleet.indexOf(ship.hull);
       const w = shipWidth(ship);
       const angle = Math.atan2(this.sy * Math.sin(ship.angle), this.sx * Math.cos(ship.angle)) + (ship.side === 1 ? 0 : Math.PI);
-      const image = (ship.side === 1 ? vessels[ship.ally ? livery[ship.ally] : home]! : rivals)[model]!;
+      const image = ship.freighter ? freighter : (ship.side === 1 ? vessels[ship.ally ? livery[ship.ally] : home]! : rivals)[model]!;
+      if (ship.freighter) this.glow(ship, w, "#ffcf51aa");
+      if (ship.side === 1 && !ship.freighter && b.boostTime > 0) {
+        g.strokeStyle = this.playerColor + "b0";
+        g.lineWidth = this.scale * 3;
+        g.beginPath();
+        g.moveTo(ship.x * this.sx, ship.y * this.sy);
+        g.lineTo(ship.x * this.sx - Math.cos(angle) * this.scale * (w + 25), ship.y * this.sy - Math.sin(angle) * this.scale * (w + 25));
+        g.stroke();
+      }
       if (ship.ally) this.glow(ship, w, factions[ship.ally].color + "99");
       if (ship.link?.hp) {
         const color = ship.side === 1 ? this.playerColor : this.enemyColor;
@@ -470,7 +525,7 @@ export class Board {
       this.engines(ship, angle, w, image, b.elapsed);
       if (ship.cloaked) g.globalAlpha = 1;
       if (ship.flash > finaleSeconds) this.glow(ship, w * 0.53, "#ffffffb0");
-      if (ship.hp < ship.maxHp || ship.boss) this.bar(ship, -w * 0.44, ship.boss ? 104 : 24);
+      if (ship.hp < ship.maxHp || ship.boss || ship.freighter) this.bar(ship, -w * 0.44, ship.boss ? 104 : ship.freighter ? 56 : 24);
     }
     for (const e of b.effects) {
       const age = e.age + finaleSeconds;
@@ -480,7 +535,7 @@ export class Board {
       else if (effect.weapon === "strike") this.strike(effect);
       else this.impact(effect, b.fort);
     }
-    if (!b.home.hp) this.detonate(b.home, cores[home]!, finaleSeconds);
-    if (!b.away.hp) this.detonate(b.away, cores[away]!, finaleSeconds);
+    if (!b.home.hp) this.detonate(b.home, flagship, finaleSeconds);
+    if (!b.away.hp && b.result) this.detonate(b.away, cores[away]!, finaleSeconds);
   }
 }

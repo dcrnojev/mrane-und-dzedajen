@@ -99,6 +99,8 @@ export function load(slot: Slot = "auto"): Campaign | null {
     const previous = data === null ? localStorage.getItem("orbit-breaker.v1." + slot) : null;
     if (data === null && !previous) return null;
     const campaign: Campaign = data === null ? upgrade(JSON.parse(previous!)) : JSON.parse(data);
+    // Earlier imports could mark the epilogue as read without ever adding it to the inbox.
+    if (campaign.result === "Victory" && !campaign.inbox.includes("heart")) campaign.inbox.push("heart");
     return valid(campaign) ? campaign : null;
   } catch {
     return null;

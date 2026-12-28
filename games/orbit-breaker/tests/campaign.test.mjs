@@ -1,13 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-
-registerHooks({
-  resolve(id, context, next) {
-    if (id.startsWith("./") && !id.includes(".", 1) && context.parentURL?.endsWith(".ts")) return next(id + ".ts", context);
-    return next(id, context);
-  },
-});
+import "./resolve.mjs";
 const {
   newCampaign,
   ready,
@@ -70,7 +63,7 @@ function fight(c) {
     b.tick(1 / 60);
   }
   assert.ok(b.result);
-  assert.ok(resolveBattle(c, b.result === "Victory"));
+  assert.ok(resolveBattle(c, b.result === "Victory", b.firstOrder));
 }
 
 test("all systems can be reached along two-way lanes, each research project has one branch", () => {
@@ -315,6 +308,24 @@ test("allied passage reaches Noctis, allies send relief and surviving Hollow ada
   assert.ok(!answer(c, "alliance", 0));
 });
 
+test("a late alliance cannot end the campaign before a pending defense is resolved", () => {
+  const c = alliance();
+  for (let turn = 0; turn < 3; turn++) assert.ok(endTurn(c));
+  assert.ok(move(c, opal, echo, 1));
+  for (const rival of ["scrap", "veyra"]) assert.ok(negotiate(c, rival, "war"));
+  assert.ok(move(c, echo, rift, 1));
+  assert.ok(resolveBattle(c, true));
+  assert.equal(coalition(c), 6);
+
+  assert.ok(endTurn(c));
+  assert.ok(c.encounter.defending);
+  assert.ok(answer(c, "alliance", 0));
+  assert.ok(coalition(c) >= 7);
+  assert.equal(c.result, null);
+  assert.ok(resolveBattle(c, true));
+  assert.equal(c.result, "Victory");
+});
+
 test("a full campaign can be won through real sieges while ignoring every dispatch", () => {
   const c = newCampaign();
   let boss = false;
@@ -368,13 +379,89 @@ test("a full campaign can be won through real sieges while ignoring every dispat
   assert.ok(ending(c).includes("Kestrel"));
   assert.ok(territory(c).length >= 7);
 });
-test("saves preserve training, pending combat and dispatches, reject corruption and survive disabled storage", () => {
+
+function mockStorage(t) {
   const values = new Map();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  });
   Object.defineProperty(globalThis, "localStorage", {
     writable: true,
     configurable: true,
     value: { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => values.set(k, v) },
   });
+  return values;
+}
+
+test("Mara’s lessons, diplomacy and real battles carry a reloaded campaign through the final act", (t) => {
+  mockStorage(t);
+  let c = newCampaign();
+  function resume(slot = "auto") {
+    assert.ok(save(c, slot));
+    const restored = load(slot);
+    assert.deepEqual(restored, c);
+    c = restored;
+  }
+
+  fight(c);
+  for (let step = 0; step < 12 && guidance(c); step++) {
+    assert.ok(guidance(c).run(c, () => {}));
+    resume();
+    if (c.encounter) {
+      assert.equal(mission(c).invasion, false);
+      fight(c);
+    }
+  }
+  assert.equal(c.guidance, "completed");
+  assert.ok(negotiate(c, "scrap", "gift"));
+  assert.ok(negotiate(c, "scrap", "peace"));
+  assert.ok(answer(c, "choir", 0));
+  assert.ok(negotiate(c, "veyra", "peace"));
+  assert.ok(endTurn(c) && endTurn(c));
+  assert.ok(answer(c, "port", 0));
+  for (const tech of ["armor", "missiles", "orbital"]) assert.ok(unlock(c, tech));
+  resume("checkpoint");
+
+  assert.ok(endTurn(c));
+  assert.ok(move(c, opal, rift, 1));
+  resume();
+  assert.ok(mission(c).invasion && mission(c).boss);
+  fight(c);
+  assert.ok(c.inbox.includes("heart"));
+  assert.equal(c.result, null);
+  assert.ok(move(c, colony, echo, 1));
+  fight(c);
+  resume();
+  assert.equal(c.result, "Victory");
+  assert.match(ending(c), /Nia’s mechanics/);
+  assert.equal(load("checkpoint").turn, c.invasion);
+});
+
+test("watching the final transmission after upgrading a completed campaign keeps the autosave readable", (t) => {
+  const values = mockStorage(t);
+  const previous = newCampaign();
+  previous.rank = 4;
+  previous.turn = 8;
+  previous.result = "Victory";
+  previous.encounter = null;
+  for (const star of previous.stars.slice(0, 6)) star.owner = "terran";
+  previous.stars[rift].owner = "terran";
+  values.set("orbit-breaker.v1.auto", JSON.stringify(previous));
+  const c = load();
+  assert.ok(c.inbox.includes("heart"));
+  c.read.push("heart");
+  assert.ok(save(c));
+  assert.deepEqual(load(), c);
+
+  const stale = { ...c, inbox: c.inbox.filter((id) => id !== "heart") };
+  values.set("orbit-breaker.v2.auto", JSON.stringify(stale));
+  assert.deepEqual(load(), c);
+});
+
+test("saves preserve training, pending combat and dispatches, reject corruption and survive disabled storage", (t) => {
+  const values = mockStorage(t);
   const previous = newCampaign();
   previous.stars[0].owner = previous.stars[2].owner = "terran";
   previous.stars[0].fleet = 1;

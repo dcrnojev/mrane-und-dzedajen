@@ -40,9 +40,11 @@
           <div class="money"><i class="coin"></i><b id="balance"></b><span id="rate"></span></div>
           <div class="wave">
             <svg viewBox="0 0 24 24"><path d="m3 17 9-6 9 6m-18-6 9-6 9 6" /></svg><b id="wave"></b><span id="time"></span>
+            <div id="preview" role="img"></div>
           </div>
         </div>
         <nav>
+          <button id="boost" title="Fleet boost · 75% faster for 4s, once per wave" hidden>Boost</button>
           <button id="strike" hidden>Strike</button>
           <button class="square" id="speed" title="Battle speed">1×</button>
           <button class="square" id="sound" title="Toggle sound" aria-label="Toggle sound">
@@ -58,7 +60,7 @@
         <section id="board" aria-label="Battlefield">
           <canvas id="map"></canvas>
           <div class="base" id="home">
-            <b>YOUR CORE</b>
+            <b id="home-name">YOUR CORE</b>
             <div><i></i></div>
             <span></span>
           </div>
@@ -88,15 +90,21 @@
           <button id="return">Return to sector</button>
         </div>
       </footer>
+      <dialog id="construction" aria-labelledby="site-title">
+        <h2 id="site-title"></h2>
+        <div id="options"></div>
+        <button id="cancel-build">Cancel</button>
+      </dialog>
       <dialog id="battle-menu">
         <h2></h2>
         <div id="instructions">
-          <p>Destroy the <strong>enemy core</strong> before its fleet destroys yours.</p>
+          <p id="objective"></p>
           <p>
             <b>Build</b> on a world with <b>+</b>. Each station fires automatically and earns credits. An arrow marks an available upgrade.
           </p>
           <p id="launch-help"></p>
           <p id="site-help"></p>
+          <p id="ability-help"></p>
         </div>
         <p id="briefing"></p>
         <p id="summary"></p>

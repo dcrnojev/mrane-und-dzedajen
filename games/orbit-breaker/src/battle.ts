@@ -1,3 +1,4 @@
+import { layouts, missionLayout, type Layout, type Site } from "./layouts";
 import type { Faction, Mission, Tech } from "./sector";
 
 export interface Point {
@@ -41,118 +42,8 @@ export const fleet = [
   },
 ] as const;
 export type Hull = (typeof fleet)[number];
-export const sites = [
-  {
-    x: 227,
-    y: 93,
-    kind: "Planet",
-    radius: 44,
-    price: 105,
-    income: 2,
-    range: 217,
-    power: 10,
-  },
-  {
-    x: 385,
-    y: 285,
-    kind: "Moon",
-    radius: 31,
-    price: 75,
-    income: 1,
-    range: 191,
-    power: 9,
-  },
-  {
-    x: 495,
-    y: 432,
-    kind: "Asteroid",
-    radius: 28,
-    price: 60,
-    income: 2,
-    range: 218,
-    power: 4,
-  },
-  {
-    x: 687,
-    y: 91,
-    kind: "Asteroid",
-    radius: 30,
-    price: 60,
-    income: 2,
-    range: 218,
-    power: 4,
-  },
-  {
-    x: 815,
-    y: 252,
-    kind: "Planet",
-    radius: 48,
-    price: 105,
-    income: 2,
-    range: 217,
-    power: 10,
-  },
-  {
-    x: 974,
-    y: 436,
-    kind: "Moon",
-    radius: 33,
-    price: 75,
-    income: 1,
-    range: 191,
-    power: 9,
-  },
-] as const;
-export type Site = (typeof sites)[number];
-export const route: Point[] = [];
-// Smooth the turns, then measure the lane so ship speeds stay constant.
-const controls = [
-  [106, 275],
-  [208, 275],
-  [325, 148],
-  [471, 148],
-  [725, 402],
-  [878, 402],
-  [995, 275],
-  [1094, 275],
-] as const;
-for (let i = 0; i < controls.length - 1; i++) {
-  const a = controls[Math.max(0, i - 1)]!,
-    b = controls[i]!,
-    c = controls[i + 1]!,
-    d = controls[Math.min(controls.length - 1, i + 2)]!;
-  for (let step = 0; step < 24; step++) {
-    const t = step / 24;
-    function coordinate(k: 0 | 1) {
-      return b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])));
-    }
-    route.push({ x: coordinate(0), y: coordinate(1) });
-  }
-}
-route.push({ x: 1094, y: 275 });
+export const { laneLength } = layouts[0];
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const lengths = [0];
-for (let i = 1; i < route.length; i++) lengths.push(lengths[i - 1]! + distance(route[i - 1]!, route[i]!));
-export const laneLength = lengths.at(-1)!;
-export function along(path: number, offset = 0) {
-  const pos = Math.max(0, Math.min(laneLength, path));
-  let low = 0,
-    high = lengths.length - 1;
-  while (high - low > 1) {
-    const mid = (high + low) >> 1;
-    if (lengths[mid]! <= pos) low = mid;
-    else high = mid;
-  }
-  const a = route[low]!,
-    b = route[high]!;
-  const angle = Math.atan2(b.y - a.y, b.x - a.x);
-  const t = (pos - lengths[low]!) / (lengths[high]! - lengths[low]!);
-  return {
-    x: a.x + (b.x - a.x) * t - offset * Math.sin(angle),
-    y: a.y + (b.y - a.y) * t + offset * Math.cos(angle),
-    angle,
-  };
-}
 
 export class Unit {
   hp: number;
@@ -172,6 +63,9 @@ export class Unit {
   }
 }
 export class Ship extends Unit {
+  freighter = false;
+  blockedTime = 0;
+  lane: number;
   boss = false;
   ally?: Mission["ally"];
   hatchedAt?: number;
@@ -181,21 +75,24 @@ export class Ship extends Unit {
   path: number;
   offset: number;
   hull: Hull;
-  constructor(side: Side, hull: Hull, path: number, offset: number, scale: number, deployedAt: number) {
-    const { x, y, angle } = along(path, offset);
+  constructor(side: Side, hull: Hull, path: number, offset: number, scale: number, deployedAt: number, layout: Layout = layouts[0]) {
+    const { x, y, angle } = layout.along(path, offset);
     super(x, y, side, Math.round(hull.hp * scale));
     this.hull = hull;
     this.deployedAt = deployedAt;
     this.angle = angle;
     this.path = path;
     this.offset = offset;
+    this.lane = offset;
   }
 }
 export interface Station {
   site: Site;
   level: number;
   reload: number;
+  role: StationRole;
 }
+export type StationRole = "Outpost" | "Refinery" | "Battery";
 export interface Effect {
   a: Point;
   b: Unit;
@@ -205,8 +102,15 @@ export interface Effect {
   weapon?: "missile" | "plasma" | "strike";
 }
 export const wavePeriod = 21;
-const siteRank = [0, 2, 1, 4, 5, 5];
 export const reliefTime = 12;
+const laneChangeDelay = 10;
+const departures = [6, 24, 42];
+const freighterSpeed = 32;
+interface WaveOrder {
+  hull: Hull;
+  delay: number;
+  boss?: boolean;
+}
 const stages = [
   { period: 27, scouts: 2, grace: 2, hull: 0.5, perFleet: 0.025, corePower: 2, fortPower: 2 },
   { period: 24, scouts: 2, grace: 1, hull: 0.52, perFleet: 0.07, corePower: 4, fortPower: 5 },
@@ -227,7 +131,15 @@ export class Battle {
   private evolution = { 1: 0, "-1": 0 };
   private repairTime = 0;
   strikeCooldown = 0;
-  stations: Station[] = sites.map((site) => ({ site, level: 0, reload: 0 }));
+  boostTime = 0;
+  private boostedWave = 0;
+  private launchPath = 0;
+  private departed = 0;
+  delivered = 0;
+  lost = 0;
+  upcoming: WaveOrder[];
+  readonly layout: Layout;
+  stations: Station[];
   ships: Ship[] = [];
   effects: Effect[] = [];
   firstOrder?: Hull["name"];
@@ -237,7 +149,11 @@ export class Battle {
   elapsed = 0;
   result: "Victory" | "Defeat" | null = null;
   private queue: { time: number; hull: Hull; side: Side; boss: boolean }[] = [];
-  constructor(mission?: Mission, player: Faction = "terran") {
+  constructor(mission?: Mission, player: Faction = "terran", layout = missionLayout(mission)) {
+    this.layout = layout;
+    this.stations = layout.sites.map((site) => ({ site, level: 0, reload: 0, role: "Outpost" }));
+    const home = layout.route[0]!,
+      away = layout.route.at(-1)!;
     this.player = player;
     this.mission = mission;
     this.tech = new Set(mission?.tech);
@@ -246,18 +162,25 @@ export class Battle {
     const opposition = mission ? (this.stage?.hull ?? 0.7) + (this.stage?.perFleet ?? 0.1) * mission.strength : 1;
     this.enemyArmor = opposition * (mission?.enemy === "hollow" ? 1 + (mission.adaptation ?? 0) * 0.05 : 1);
     const defense = 60 * (mission?.defense ?? 0) + (this.tech.has("shields") ? 200 : 0);
-    this.home = new Unit(106, 275, 1, 500 + defense);
-    this.away = new Unit(1094, 275, -1, Math.round((this.training ? 240 : patrol ? 360 : 500) * opposition));
-    this.fort = new Unit(sites[5].x, sites[5].y, -1, Math.round((this.training ? 0 : patrol ? 165 : 325) * opposition));
+    this.home = new Unit(home.x, home.y, 1, 500 + defense);
+    this.away = new Unit(away.x, away.y, -1, Math.round((this.training ? 240 : patrol ? 360 : 500) * opposition));
+    this.fort = new Unit(layout.fort.x, layout.fort.y, -1, Math.round((this.training ? 0 : patrol ? 165 : 325) * opposition));
+    this.upcoming = this.planWave(1);
   }
   get training() {
     return this.mission?.stage === 0;
   }
-  stationIncome(t: Station) {
-    return t.site.income + (this.tech.has("mining") && t.site.kind === "Asteroid" ? 1 : 0);
+  get nextFreighter() {
+    const time = departures[this.departed];
+    return this.mission?.convoy && time !== undefined ? Math.max(0, time - this.elapsed) : null;
   }
-  stationPower(t: Station) {
-    return t.site.power + (this.mission && sites[this.mission.terrain] === t.site ? 3 : 0);
+  stationIncome(t: Station, role = t.role) {
+    const mining = this.tech.has("mining") && t.site.kind === "Asteroid";
+    return t.site.income + Number(mining) + (role === "Refinery" ? 1 : role === "Battery" ? -1 : 0);
+  }
+  stationPower(t: Station, role = t.role) {
+    const base = t.site.power + (this.mission && this.layout.sites[this.mission.terrain] === t.site ? 3 : 0);
+    return Math.round(base * (role === "Refinery" ? 0.5 : role === "Battery" ? 1.5 : 1));
   }
   get income() {
     const base = this.player === "terran" ? 5 : 4;
@@ -267,13 +190,13 @@ export class Battle {
     return this.queue.filter((entry) => entry.side === 1).length;
   }
   blocked(t: Station) {
-    return t.site === sites[5] && this.fort.hp > 0;
+    return t.site.fort && this.fort.hp > 0;
   }
   controls(t: Station) {
-    if (this.training) return t.site === sites[0];
+    if (this.training) return t.site === this.layout.sites[0];
     if (this.blocked(t)) return false;
-    if (t.site === sites[0] || t.site === sites[2]) return true;
-    return this.furthestFront >= t.site.x - (t.site === sites[5] ? 100 : 0);
+    if (t.site.owned && !this.mission?.invasion) return true;
+    return this.furthestFront >= t.site.x - (t.site.fort ? 100 : 0);
   }
   canLaunch(hull: Hull) {
     const rank = this.mission?.rank ?? 6;
@@ -281,14 +204,16 @@ export class Battle {
   }
   levelLimit(t: Station) {
     const rank = this.mission?.rank ?? 6;
-    if (rank < siteRank[sites.indexOf(t.site)]!) return 0;
+    if (rank < t.site.rank) return 0;
     return rank >= 3 ? 2 : 1;
   }
   upgraded(hull: Hull) {
     return (this.mission?.rank ?? 0) >= (hull === fleet[0] ? 3 : hull === fleet[1] ? 5 : 6);
   }
-  build(t: Station) {
+  build(t: Station, role = t.role) {
     if (!this.controls(t) || t.level >= this.levelLimit(t) || this.credits < t.site.price || this.result) return false;
+    if (role !== t.role && (t.level || (this.mission?.rank ?? 6) < 2)) return false;
+    t.role = role;
     this.credits -= t.site.price;
     t.level++;
     return true;
@@ -310,24 +235,39 @@ export class Battle {
       time: Math.max(this.elapsed + delay, last ? last.time + 0.65 : 0),
     });
   }
-  private nextWave() {
-    this.wave++;
-    this.remaining = this.stage?.period ?? wavePeriod;
-    if (this.mission?.boss && this.wave === 1) this.order(fleet[2], -1, 0, true);
-    if (this.stage && this.wave <= this.stage.scouts) {
-      this.order(fleet[0], -1, 3);
-      return;
+  private planWave(number: number) {
+    const orders: WaveOrder[] = [];
+    if (this.mission?.boss && number === 1) orders.push({ hull: fleet[2], delay: 0, boss: true });
+    if (this.stage && number <= this.stage.scouts) {
+      orders.push({ hull: fleet[0], delay: 3 });
+      return orders;
     }
-    const wave = this.wave - (this.stage?.grace ?? 0);
+    const wave = number - (this.stage?.grace ?? 0);
     const groups = 2 + Math.floor(wave / 4);
     const count = this.stage ? Math.min(6, groups) : groups;
     const escort = this.mission?.enemy === "veyra" || (this.stage === stages[3] && !this.mission?.boss);
     for (let group = 0; group < count; group++) {
-      const screen = group % 3 === 0 || (this.wave === 1 && !escort);
+      const screen = group % 3 === 0 || (number === 1 && !escort);
       const heavy = wave >= 5 && group % 3 === 1;
       const hull = screen ? fleet[0] : heavy ? fleet[2] : fleet[1];
-      this.order(hull, -1, group * 1.6);
+      orders.push({ hull, delay: group * 1.6 });
     }
+    return orders;
+  }
+  private nextWave() {
+    this.wave++;
+    this.remaining = this.stage?.period ?? wavePeriod;
+    for (const { hull, delay, boss } of this.upcoming) this.order(hull, -1, delay, boss);
+    this.upcoming = this.planWave(this.wave + 1);
+  }
+  get canBoost() {
+    return (this.mission?.rank ?? 6) >= 2 && this.wave > this.boostedWave && !this.result && this.boostTime <= 0;
+  }
+  boost() {
+    if (!this.canBoost) return false;
+    this.boostedWave = this.wave;
+    this.boostTime = 4;
+    return true;
   }
   private lanes = { 1: 0, "-1": 0 };
   private deploy() {
@@ -340,8 +280,8 @@ export class Battle {
       for (let i = 0; i < hull.count; i++) {
         const lane = hull.count === 1 ? this.lanes[side]++ % 3 : i;
         const offset = lane === 0 ? 0 : lane === 1 ? 22 : -22;
-        const path = (side === 1 ? 0 : laneLength) + side * (i === 0 ? 37 : 16);
-        const ship = new Ship(side, hull, path, offset, scale, this.elapsed);
+        const path = (side === 1 ? this.launchPath : this.layout.laneLength) + side * (i === 0 ? 37 : 16);
+        const ship = new Ship(side, hull, path, offset, scale, this.elapsed, this.layout);
         ship.boss = boss;
         this.ships.push(ship);
       }
@@ -352,7 +292,7 @@ export class Battle {
     if (!this.tech.has("orbital") || !this.wave || this.result || this.strikeCooldown > 0) return false;
     this.strikeCooldown = 32;
     for (const target of [...this.ships, this.fort, this.away]) {
-      if (target.side === 1 || !target.hp) continue;
+      if (target.side === 1 || !target.hp || (this.mission?.convoy && target === this.away)) continue;
       this.shoot({ x: target.x, y: 0 }, target, target instanceof Ship ? 100 : 60, "strike");
     }
     return true;
@@ -361,7 +301,7 @@ export class Battle {
     carrier.hatchedAt = this.elapsed;
     for (const offset of [-46, 0, 46]) {
       const path = carrier.path - (offset === 0 ? 78 : 35);
-      this.ships.push(new Ship(-1, fleet[0], path, offset, this.enemyArmor, this.elapsed));
+      this.ships.push(new Ship(-1, fleet[0], path, offset, this.enemyArmor, this.elapsed, this.layout));
     }
   }
   private shoot(origin: Point, target: Unit, power: number, weapon?: Effect["weapon"]) {
@@ -416,7 +356,34 @@ export class Battle {
       tower.reload = period;
     }
   }
+  private changeLane(ship: Ship) {
+    const outward = ship.lane < 0 ? -1 : 1;
+    for (const shift of [22, -22, 44, -44]) {
+      const lane = ship.lane + outward * shift;
+      if (Math.abs(lane) > 44) continue;
+      const occupied = this.ships.some((other) => {
+        if (other.freighter || other.side !== ship.side || other.lane !== lane) return false;
+        const gap = (other.path - ship.path) * ship.side;
+        return other.boss ? Math.abs(gap) < 72 : gap > -29 && gap < 42;
+      });
+      if (!occupied) {
+        ship.lane = lane;
+        ship.blockedTime = 0;
+        return;
+      }
+    }
+    ship.blockedTime = laneChangeDelay - 0.5;
+  }
   private advance(s: Ship, dt: number) {
+    if (s.freighter) {
+      s.path += freighterSpeed * dt;
+      Object.assign(s, this.layout.along(s.path, s.offset));
+      return;
+    }
+    if (s.offset !== s.lane) {
+      s.offset += Math.sign(s.lane - s.offset) * Math.min(72 * dt, Math.abs(s.lane - s.offset));
+      Object.assign(s, this.layout.along(s.path, s.offset));
+    }
     s.reload -= dt;
     let target: Unit | undefined;
     let nearest: number = s.hull.range;
@@ -428,10 +395,11 @@ export class Battle {
         nearest = dist;
       }
     }
-    const core = s.side === 1 ? this.away : this.home;
+    const core = s.side === -1 ? this.home : this.mission?.convoy ? undefined : this.away;
     if (!target && s.side === 1 && this.fort.hp > 0 && distance(this.fort, s) < s.hull.range + 38) target = this.fort;
-    if (!target && distance(s, core) <= s.hull.range + 38) target = core;
+    if (!target && core?.hp && distance(s, core) <= s.hull.range + 38) target = core;
     if (target) {
+      s.blockedTime = 0;
       if (s.reload <= 0) {
         const siege = !(target instanceof Ship) && s.hull === fleet[2];
         const plasma = s.side === 1 && this.tech.has("plasma");
@@ -444,15 +412,19 @@ export class Battle {
       return;
     }
     let step = s.hull.speed * dt;
+    if (this.boostTime > 0 && s.side === 1) step *= 1.75;
     if (s.side === -1 && this.tech.has("gravity")) step *= 0.8;
     if (s.boss) step *= 0.7;
     for (const other of this.ships) {
-      if (other === s || other.side !== s.side || other.hp <= 0 || other.offset !== s.offset) continue;
+      if (other === s || other.freighter || other.side !== s.side || other.hp <= 0 || other.lane !== s.lane) continue;
       const gap = (other.path - s.path) * s.side;
       if (gap > 0) step = Math.min(step, Math.max(0, gap - (s.boss || other.boss ? 72 : 29)));
     }
+    if (s.side === 1 && this.mission?.convoy) step = Math.min(step, Math.max(0, this.layout.laneLength - 64 - s.path));
+    s.blockedTime = step < 0.00001 ? s.blockedTime + dt : 0;
+    if (s.blockedTime >= laneChangeDelay && !s.boss && s.lane % 22 === 0) this.changeLane(s);
     s.path += s.side * step;
-    Object.assign(s, along(s.path, s.offset));
+    Object.assign(s, this.layout.along(s.path, s.offset));
     if (s.side === 1) this.furthestFront = Math.max(this.furthestFront, s.x);
   }
   tick(dt: number) {
@@ -461,17 +433,37 @@ export class Battle {
     if (ally && this.elapsed < reliefTime && this.elapsed + dt >= reliefTime) {
       const flagship = ally === "scrap";
       for (const offset of flagship ? [46] : [-40, 40]) {
-        const ship = new Ship(1, flagship ? fleet[2] : fleet[1], laneLength * 0.24, offset, flagship ? 2 : 1.4, reliefTime);
+        const ship = new Ship(
+          1,
+          flagship ? fleet[2] : fleet[1],
+          this.layout.laneLength * 0.24,
+          offset,
+          flagship ? 2 : 1.4,
+          reliefTime,
+          this.layout,
+        );
         ship.ally = ally;
         this.ships.push(ship);
       }
     }
     this.elapsed += dt;
+    if (this.mission?.invasion && this.launchPath < 84 && this.furthestFront >= this.layout.sites[0]!.x) {
+      this.launchPath = Math.min(84, this.launchPath + 24 * dt);
+      const { x, y } = this.layout.along(this.launchPath);
+      this.home.x = x;
+      this.home.y = y;
+    }
     this.strikeCooldown = Math.max(0, this.strikeCooldown - dt);
     this.credits += dt * this.income;
     this.remaining -= dt;
-    if (this.remaining <= 0) this.nextWave();
+    if (this.remaining <= 0 && this.away.hp) this.nextWave();
     this.deploy();
+    if (this.mission?.convoy && this.nextFreighter === 0) {
+      const ship = new Ship(1, fleet[1], this.launchPath + 37, -34, 1, this.elapsed, this.layout);
+      ship.freighter = true;
+      this.ships.push(ship);
+      this.departed++;
+    }
     this.effects = this.effects.filter((e) => (e.age += dt) < (e.burst || e.weapon === "strike" ? 0.85 : 0.36));
     this.home.flash -= dt;
     this.away.flash -= dt;
@@ -490,12 +482,19 @@ export class Battle {
       }
     }
     this.defend(this.home, this.home, 1, 183, 8, 0.65, dt);
-    this.defend(this.away, this.away, -1, 183, this.stage?.corePower ?? 9, 0.6, dt);
+    if (this.away.hp && !this.mission?.convoy) this.defend(this.away, this.away, -1, 183, this.stage?.corePower ?? 9, 0.6, dt);
     if (this.fort.hp > 0) this.defend(this.fort, this.fort, -1, 210, this.stage?.fortPower ?? 11, 0.63, dt);
     for (const t of this.stations) if (t.level) this.defend(t, t.site, 1, t.site.range, this.stationPower(t) * t.level, 0.75, dt);
     for (const s of this.ships) if (s.hp > 0) this.advance(s, dt);
-    this.ships = this.ships.filter((s) => s.hp > 0);
-    if (!this.home.hp) this.result = "Defeat";
-    else if (!this.away.hp) this.result = "Victory";
+    this.boostTime = Math.max(0, this.boostTime - dt);
+    this.ships = this.ships.filter((s) => {
+      if (!s.freighter) return s.hp > 0;
+      if (!s.hp) this.lost++;
+      else if (s.path >= this.layout.laneLength - 40) this.delivered++;
+      else return true;
+      return false;
+    });
+    if (!this.home.hp || this.lost >= 2) this.result = "Defeat";
+    else if (this.mission?.convoy ? this.delivered >= 2 : !this.away.hp && !this.ships.some((s) => s.boss)) this.result = "Victory";
   }
 }
