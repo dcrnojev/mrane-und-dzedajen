@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from "three";
+import { readSetting, writeSetting } from "./storage";
 import type { ItemEvent } from "./items";
 import { createExhaust, startEngine, type Engine } from "./engine";
 import { driftTier, type Kart } from "./kart";
@@ -102,16 +103,20 @@ const horns: readonly Horn[] = [
 ];
 
 /** Browsers only allow audio after a key press or click. */
-export function createSounds(): Sounds {
+export function createSounds(signal: AbortSignal): Sounds {
+  let nextAmbience = 0;
+  let lastLap = -1;
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
+  let motors: GainNode | null = null;
+  let faded = false;
   let noiseBuffer: AudioBuffer | null = null;
   let exhaust: AudioBuffer | null = null;
   let paused = false;
   let watch: KartWatch | null = null;
-  let muted = localStorage.getItem(mutedStorageKey) === "true";
-  let lowEngine = localStorage.getItem(engineStorageKey) !== "Full";
-  const savedMusic = localStorage.getItem(musicStorageKey);
+  let muted = readSetting(mutedStorageKey) === "true";
+  let lowEngine = readSetting(engineStorageKey) !== "Full";
+  const savedMusic = readSetting(musicStorageKey);
   let musicLevel: keyof typeof musicLevels = savedMusic === "Soft" || savedMusic === "Off" ? savedMusic : "On";
   let musicStyle: PropSet | undefined;
   let music: ReturnType<typeof createMusic> | undefined;
@@ -128,7 +133,7 @@ export function createSounds(): Sounds {
   function refreshLevel() {
     if (master && context) master.gain.setTargetAtTime(level(), context.currentTime, 0.008);
   }
-  document.addEventListener("visibilitychange", refreshLevel);
+  document.addEventListener("visibilitychange", refreshLevel, { signal });
   const unlock = () => {
     if (context) {
       if (context.state === "suspended") void context.resume();
@@ -137,6 +142,8 @@ export function createSounds(): Sounds {
 
     context = new AudioContext();
     master = context.createGain();
+    motors = context.createGain();
+    motors.connect(master);
     master.gain.value = level();
     const limiter = context.createDynamicsCompressor();
     limiter.threshold.value = -9;
@@ -150,8 +157,15 @@ export function createSounds(): Sounds {
     exhaust = createExhaust(context);
   };
 
-  window.addEventListener("keydown", unlock);
-  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock, { signal });
+  window.addEventListener("pointerdown", unlock, { signal });
+  signal.addEventListener(
+    "abort",
+    () => {
+      void context?.close();
+    },
+    { once: true },
+  );
 
   const react = (kart: Kart) => {
     if (kart.isPlayer && kart.finishSeconds === null && level() > 0) playReaction?.();
@@ -251,11 +265,11 @@ export function createSounds(): Sounds {
   const voiceFor = (kart: Kart): KartVoice | null => {
     const existing = voices.get(kart);
 
-    if (existing || !context || !master || !noiseBuffer || !exhaust) return existing ?? null;
+    if (existing || !context || !motors || !noiseBuffer || !exhaust) return existing ?? null;
 
     const panner = kart.isPlayer ? null : new PannerNode(context, pannerSettings);
-    const output = panner ?? master;
-    panner?.connect(master);
+    const output = panner ?? motors;
+    panner?.connect(motors);
 
     const filter = context.createBiquadFilter();
     filter.type = "bandpass";
@@ -352,13 +366,13 @@ export function createSounds(): Sounds {
     engineLevel: () => (lowEngine ? "Low" : "Full"),
     toggleEngineLevel() {
       lowEngine = !lowEngine;
-      localStorage.setItem(engineStorageKey, lowEngine ? "Low" : "Full");
+      writeSetting(engineStorageKey, lowEngine ? "Low" : "Full");
     },
 
     musicLevel: () => musicLevel,
     cycleMusicLevel() {
       musicLevel = musicLevel === "On" ? "Soft" : musicLevel === "Soft" ? "Off" : "On";
-      localStorage.setItem(musicStorageKey, musicLevel);
+      writeSetting(musicStorageKey, musicLevel);
     },
 
     setPaused(value) {
@@ -414,6 +428,38 @@ export function createSounds(): Sounds {
       const output = outputFor(kart, kart.position);
 
       switch (event) {
+        case "shield":
+        case "star":
+          tone("sine", [280, 1040, 980], 0.28, 0.23, output);
+          break;
+        case "shield-break":
+          noise(0.17, 0.28, 4500, output);
+          tone("triangle", [1350, 510], 0.21, 0.12, output);
+          break;
+        case "magnet":
+          tone("triangle", [220, 550, 210, 890], 0.46, 0.16, output);
+          break;
+        case "oil":
+        case "slip":
+          noise(0.26, 0.19, 1700, output);
+          tone("sine", [170, 710, 320], 0.29, 0.18, output);
+          break;
+        case "emp":
+          tone("sawtooth", [1100, 90, 300, 70], 0.32, 0.085, output);
+          break;
+        case "tornado":
+          noise(0.68, 0.38, 1700, output);
+          tone("sine", [170, 550, 100], 0.59, 0.15, output);
+          break;
+        case "rocket":
+          noise(0.34, 0.32, 2400, output);
+          tone("triangle", [130, 910], 0.36, 0.17, output);
+          break;
+        case "blast":
+          noise(0.35, 0.46, 1400, output);
+          tone("triangle", [225, 58], 0.32, 0.28, output);
+          react(kart);
+          break;
         case "pickup":
           tone("triangle", [520, 780, 1040], 0.25, 0.15, output);
           break;
@@ -435,7 +481,7 @@ export function createSounds(): Sounds {
 
     toggleMute() {
       muted = !muted;
-      localStorage.setItem(mutedStorageKey, String(muted));
+      writeSetting(mutedStorageKey, String(muted));
 
       refreshLevel();
 
@@ -445,7 +491,24 @@ export function createSounds(): Sounds {
     update(camera, phase) {
       if (!context || !watch || !master) return;
 
+      if (!faded && (phase === "win" || phase === "finish")) {
+        motors?.gain.setTargetAtTime(0.035, context.currentTime, 0.45);
+        faded = true;
+      }
       placeListener(camera);
+      const racer = watch.karts.find((k) => k.isPlayer);
+      if (racer && !paused && phase !== "grid" && phase !== "countdown") {
+        if (racer.lapsCompleted > lastLap) {
+          lastLap = racer.lapsCompleted;
+          for (let i = 0; i < 5; i++) noise(1.3, 0.12, 900 + i * 550);
+        }
+        if (context.currentTime >= nextAmbience) {
+          nextAmbience = context.currentTime + 1.6;
+          if (musicStyle === "meadow") tone("sine", [1560, 2160, 2110, 1660], 0.18, 0.023);
+          if (musicStyle === "coast") tone("triangle", [840, 1160, 980, 810], 0.55, 0.019);
+          noise(1.9, musicStyle === "coast" ? 0.11 : 0.055, musicStyle === "snow" ? 570 : 1150);
+        }
+      }
       const now = context.currentTime;
 
       for (const state of watch.states) updateVoice(state, now);

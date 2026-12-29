@@ -117,6 +117,10 @@
   font-style: normal;
 }
 
+.kk-controls .kk-item-button.kk-ready {
+  font-size: clamp(0.65rem, 2.95vmin, 0.96rem);
+  padding-inline: 1px;
+}
 .kk-controls .kk-ready,
 .kk-controls button.kk-held {
   background: #ffd21f;
@@ -131,7 +135,6 @@
 
 body:has(.kk-controls) {
   &:has(.kk-controls:not([hidden])) .hud-menu-link,
-  .kk-hud:has(.kk-results.kk-visible) > :not(.kk-results),
   .kk-item,
   .kk-muted {
     display: none;
@@ -183,22 +186,5 @@ body:has(.kk-controls) {
 
   .kk-countdown {
     font-size: 18vmin;
-  }
-
-  .kk-results {
-    max-height: calc(100dvh - 1rem);
-    overflow-y: auto;
-  }
-
-  @media (orientation: landscape) and (max-height: 460px) {
-    .kk-results {
-      max-width: calc(100vw - 12rem);
-      padding: 0.75rem 1rem;
-    }
-
-    .kk-results h2,
-    .kk-results ol {
-      margin-bottom: 0.4rem;
-    }
   }
 }

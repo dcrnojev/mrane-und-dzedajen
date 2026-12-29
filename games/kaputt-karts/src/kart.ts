@@ -23,6 +23,10 @@ export interface AirTrick {
 }
 
 export interface Kart {
+  shield: boolean;
+  magnetSeconds: number;
+  empSeconds: number;
+  oilSeconds: number;
   boostSeconds: number;
   color: string;
   /** -1 drifting left, 1 drifting right, 0 not drifting. */
@@ -90,7 +94,7 @@ const steerInRate = 6;
 const steerReturnRate = 14;
 const gravity = 34;
 const boostPadSeconds = 1.2;
-const offTrackSpeedFactor = 0.55;
+const surfaceSpeed = { meadow: 0.62, coast: 0.49, snow: 0.54 };
 
 const driftMinSpeed = 14;
 const driftHopSpeed = 4.5;
@@ -118,7 +122,7 @@ const rampLipHeight = rampCentreHeight + rampHalfThickness * Math.cos(rampPitch)
 const rampKick = 0.42;
 
 const trickSeconds = 0.4;
-const trickBoostSeconds = 0.7;
+const trickBoostSeconds = 1.15;
 const trickMinHeight = 0.6;
 const trickMinRiseSpeed = 6;
 const botchedTrickSpeedFactor = 0.75;
@@ -134,6 +138,10 @@ export function createKart(setup: KartSetup, track: Track, trackIndex: number, l
   model.root.rotation.order = "YXZ";
 
   return {
+    shield: false,
+    magnetSeconds: 0,
+    empSeconds: 0,
+    oilSeconds: 0,
     boostSeconds: 0,
     color: setup.color,
     driftDirection: 0,
@@ -180,7 +188,7 @@ export function driftTier(kart: Kart): number {
   return chargedTiers(kart).length;
 }
 
-export function updateKart(kart: Kart, controls: KartControls, track: Track, deltaSeconds: number): void {
+export function updateKart(kart: Kart, controls: KartControls, track: Track, deltaSeconds: number, speedFactor = 1): void {
   const forward = new Vector3(Math.sin(kart.heading), 0, Math.cos(kart.heading));
   const right = new Vector3(-forward.z, 0, forward.x);
   let along = kart.velocity.dot(forward);
@@ -188,10 +196,17 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
 
   const onGround = !isAirborne(kart);
   kart.starSeconds = Math.max(0, kart.starSeconds - deltaSeconds);
-  const offTrack = Math.abs(lateralOffset(track, kart.position, kart.trackIndex)) > trackHalfWidth;
+  const offTrack = !track.cut.contains(kart.position) && Math.abs(lateralOffset(track, kart.position, kart.trackIndex)) > trackHalfWidth;
   const boosting = kart.boostSeconds > 0;
-  const limiterStart = cruiseSpeed * kart.topSpeedFactor * (boosting ? 1.45 : 1) * (offTrack && !boosting ? offTrackSpeedFactor : 1);
-  const spinning = kart.spinSeconds > 0;
+  const limiterStart =
+    cruiseSpeed *
+    speedFactor *
+    (kart.empSeconds > 0 ? 0.5 : 1) *
+    kart.topSpeedFactor *
+    (boosting ? 1.45 : 1) *
+    (offTrack && !boosting ? surfaceSpeed[track.theme.props] : 1);
+  const spinStep = Math.min(kart.spinSeconds, deltaSeconds);
+  const spinning = spinStep > 0;
   const throttle = spinning ? 0 : controls.throttle;
 
   kart.steer = followSteerInput(kart.steer, spinning ? 0 : controls.steer, deltaSeconds);
@@ -214,20 +229,38 @@ export function updateKart(kart: Kart, controls: KartControls, track: Track, del
 
     along = Math.max(along - drag * deltaSeconds, -reverseTopSpeed);
 
+    const icy =
+      track.theme.props === "snow" &&
+      ((kart.trackIndex >= 238 && kart.trackIndex <= 274) || (kart.trackIndex >= 463 && kart.trackIndex <= 499));
+    const traction = (kart.oilSeconds > 0 ? 0.17 : 1) * (icy ? 0.43 : offTrack ? 0.76 : 1);
     if (kart.driftDirection !== 0) {
       // A drift slides wide without scrubbing speed: grip turns the sideways speed back into forward speed.
       const speed = Math.min(Math.hypot(along, across), Math.max(along, limiterStart));
-      across *= Math.exp(-driftGrip * deltaSeconds);
+      across *= Math.exp(-driftGrip * traction * deltaSeconds);
       along = Math.sqrt(Math.max(0, speed ** 2 - across ** 2));
-    } else across *= Math.exp(-(spinning ? spinGrip : grip) * deltaSeconds);
+    } else across *= Math.exp(-(spinning ? spinGrip : grip * traction) * deltaSeconds);
   }
 
   kart.velocity.copy(forward).multiplyScalar(along).addScaledVector(right, across);
 
-  if (spinning) kart.heading += 14 * deltaSeconds;
+  if (spinning) kart.heading += 14 * spinStep;
   else kart.heading -= turnSpeed(kart, along, onGround) * deltaSeconds;
 
+  const before = track.cut.distance(kart.position);
   kart.position.addScaledVector(kart.velocity, deltaSeconds);
+  if (
+    track.theme.props === "snow" &&
+    before < 17 &&
+    track.cut.distance(kart.position) >= 17 &&
+    track.cut.contains(kart.position) &&
+    kart.position.y < 0.92
+  ) {
+    const sample = track.samples[kart.trackIndex]!;
+    kart.position.copy(sample.point);
+    kart.heading = Math.atan2(sample.forward.x, sample.forward.z);
+    kart.velocity.copy(sample.forward).multiplyScalar(15);
+    kart.impactStrength = 1;
+  }
   followGround(kart, track, along, onGround, deltaSeconds);
 
   const previousIndex = kart.trackIndex;
@@ -269,8 +302,8 @@ export function resolveKartCollisions(karts: Kart[]): void {
       a.velocity.z -= nz * impulse;
       b.velocity.x += nx * impulse;
       b.velocity.z += nz * impulse;
-      a.squashVelocity += Math.min(closingSpeed, 20) * 0.08;
-      b.squashVelocity += Math.min(closingSpeed, 20) * 0.08;
+      a.squashVelocity += Math.min(closingSpeed, 20) * 0.14;
+      b.squashVelocity += Math.min(closingSpeed, 20) * 0.14;
       jolt(a, closingSpeed / 25);
       jolt(b, closingSpeed / 25);
     }
@@ -308,7 +341,7 @@ export function syncKartModel(kart: Kart, deltaSeconds: number, elapsedSeconds: 
     wheel.rotation.x += wheelSpin(along * deltaSeconds);
   }
 
-  const jiggle = 0.009 + Math.min(0.033, Math.abs(kart.squashVelocity) * 0.01);
+  const jiggle = 0.012 + Math.min(0.052, Math.abs(kart.squashVelocity) * 0.01);
   pupils.forEach(({ mesh, rest }, index) => {
     mesh.position.x = rest.x + Math.sin(elapsedSeconds * 11 + index * 2.1) * jiggle;
     mesh.position.y = rest.y + Math.cos(elapsedSeconds * 13 + index) * jiggle;
@@ -477,6 +510,17 @@ export function keepInsideWalls(kart: Kart, track: Track): void {
   const lateral = lateralOffset(track, kart.position, kart.trackIndex);
   const limit = wallLimit(track, kartRadius);
 
+  const cut = track.cut;
+  if (lateral > limit && cut.contains(kart.position, Math.min(5, Math.abs(kart.velocity.dot(cut.right)) * 0.1 + 1.4))) {
+    const side = cut.side(kart.position);
+    const inner = 4 - kartRadius;
+    if (Math.abs(side) > inner) {
+      const sign = Math.sign(side);
+      kart.position.addScaledVector(cut.right, sign * inner - side);
+      kart.velocity.addScaledVector(cut.right, -sign * Math.max(0, sign * kart.velocity.dot(cut.right)));
+    }
+    return;
+  }
   if (Math.abs(lateral) <= limit) return;
 
   const right = track.samples[kart.trackIndex]!.right;

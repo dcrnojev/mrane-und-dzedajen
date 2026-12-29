@@ -64,7 +64,7 @@ function createStick(root: HTMLElement) {
   };
 }
 
-export function createTouchControls() {
+export function createTouchControls(signal: AbortSignal) {
   const root = document.createElement("div");
   root.className = "kk-controls";
   const stick = createStick(root);
@@ -128,9 +128,10 @@ export function createTouchControls() {
     pressed.clear();
     highlight();
   }
-  window.addEventListener("blur", releaseAll);
-  matchMedia("(orientation: portrait)").addEventListener("change", releaseAll);
-  document.addEventListener("visibilitychange", releaseAll);
+  window.addEventListener("blur", releaseAll, { signal });
+  matchMedia("(orientation: portrait)").addEventListener("change", releaseAll, { signal });
+  document.addEventListener("visibilitychange", releaseAll, { signal });
+  signal.addEventListener("abort", () => root.remove(), { once: true });
   root.addEventListener("contextmenu", (event) => event.preventDefault());
   highlight();
 

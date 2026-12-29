@@ -83,7 +83,7 @@ export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch
     const airborne = isAirborne(kart);
 
     state.groundSpeed = Math.hypot(kart.velocity.x, kart.velocity.z);
-    state.offRoad = Math.abs(lateral) > trackHalfWidth;
+    state.offRoad = !track.cut.contains(kart.position) && Math.abs(lateral) > trackHalfWidth;
     state.onGround = !airborne;
 
     const slip = Math.abs(-kart.velocity.x * Math.cos(kart.heading) + kart.velocity.z * Math.sin(kart.heading));
@@ -98,7 +98,13 @@ export function createKartWatch(track: Track, karts: readonly Kart[]): KartWatch
 
     history.wallCooldownSeconds = Math.max(0, history.wallCooldownSeconds - deltaSeconds);
 
-    if (sample && kart.starSeconds === 0 && history.wallCooldownSeconds === 0 && Math.abs(lateral) >= wallLimit - wallContactTolerance) {
+    if (
+      !track.cut.contains(kart.position) &&
+      sample &&
+      kart.starSeconds === 0 &&
+      history.wallCooldownSeconds === 0 &&
+      Math.abs(lateral) >= wallLimit - wallContactTolerance
+    ) {
       const outward = Math.sign(lateral);
       const previousSpeedIntoWall = history.velocity.dot(sample.right) * outward;
       const speedIntoWall = kart.velocity.dot(sample.right) * outward;

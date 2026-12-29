@@ -136,6 +136,12 @@ const jellyBlobs: ParticleStyle = {
   sizeStart: 0.6,
 };
 
+const oilDrops: ParticleStyle = {
+  ...jellyBlobs,
+  colors: [new Color("#1b1736"), new Color("#724aff")],
+  sizeStart: 0.35,
+};
+
 const confetti: ParticleStyle = {
   alpha: 1,
   colors: confettiColors,
@@ -323,7 +329,8 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
 
       if (!trail) return;
 
-      if (state.skidStrength > 0) skidMarks.press(trail, placeOnKart(kart, spot, 0), across, markStrength, nowSeconds);
+      if (state.skidStrength > 0 || (state.onGround && state.offRoad && state.groundSpeed > 4))
+        skidMarks.press(trail, placeOnKart(kart, spot, 0), across, markStrength, nowSeconds);
       else skidMarks.lift(trail);
     });
 
@@ -428,6 +435,23 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
   return {
     item(event, kart) {
       switch (event) {
+        case "rocket":
+        case "blast":
+          position.copy(kart.position).setY(kart.position.y + 1);
+          carry.copy(kart.velocity).multiplyScalar(0.35);
+          burst(sparks, 28, position, carry, 4, 12, 4);
+          break;
+        case "tornado":
+          dustRing(kart, 25, 7, 1.4);
+          break;
+        case "shield":
+        case "shield-break":
+        case "emp":
+        case "magnet":
+          position.copy(kart.position).setY(kart.position.y + 1.2);
+          carry.copy(kart.velocity).multiplyScalar(0.78);
+          burst(driftSparksByTier[event === "magnet" ? 2 : 0]!, 36, position, carry, 6, 12, 1);
+          break;
         case "star":
           position.copy(kart.position).setY(kart.position.y + 1);
           carry.copy(kart.velocity).multiplyScalar(0.85);
@@ -441,18 +465,20 @@ export function createEffects(scene: Scene, watch: KartWatch): Effects {
         case "turbo":
           exhaustFlames(kart, 20, 14);
           break;
+        case "oil":
         case "jelly-drop":
           position.set(kart.position.x - Math.sin(kart.heading) * 3.5, 0.8, kart.position.z - Math.cos(kart.heading) * 3.5);
           carry.set(0, 0, 0);
-          burst(jellyBlobs, 10, position, carry, 1, 3, 2);
+          burst(event === "oil" ? oilDrops : jellyBlobs, 10, position, carry, 1, 3, 2);
           break;
         case "boing":
           dustRing(kart, 16, 5, 1.2);
           break;
+        case "slip":
         case "splat":
           position.copy(kart.position).setY(kart.position.y + 0.7);
           carry.copy(kart.velocity).multiplyScalar(0.3);
-          burst(jellyBlobs, 34, position, carry, 3, 8, 5);
+          burst(event === "slip" ? oilDrops : jellyBlobs, 34, position, carry, 3, 8, 5);
           break;
       }
     },

@@ -11,7 +11,7 @@ export interface PauseMenu {
   toggle(): void;
 }
 
-export function createPauseMenu(): PauseMenu {
+export function createPauseMenu(restart: () => void, home: () => void, signal: AbortSignal): PauseMenu {
   const overlay = document.createElement("div");
   overlay.className = "kk-pause";
 
@@ -78,7 +78,9 @@ export function createPauseMenu(): PauseMenu {
   };
 
   addButton("Resume", () => setOpen(false));
-  addButton("Restart", () => location.reload());
+  addButton("Restart", restart);
+  addButton("Race menu", home);
+  signal.addEventListener("abort", () => overlay.remove(), { once: true });
 
   panel.addEventListener("keydown", (event) => {
     if (event.code !== "ArrowUp" && event.code !== "ArrowDown") return;

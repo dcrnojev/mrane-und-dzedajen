@@ -1,155 +1,64 @@
-import { Color, ConeGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SphereGeometry } from "three";
-import { poseMatrix, type Triple } from "../poseMatrix";
-import type { Placement } from "./placement";
+import { BufferGeometry, Float32BufferAttribute, Group, Points, ShaderMaterial } from "three";
+import { loadQuality } from "../quality";
+import type { Scenery } from "../scenery";
+import { seededRandom } from "../seededRandom";
+import type { Track } from "../track";
+import { snowRoad } from "./snowRoad";
+import { SnowShapes } from "./snowShapes";
+import { snowTerrain } from "./snowTerrain";
+import { resort } from "./snowVillage";
 
-const pineCount = 240;
-const tiersPerPine = 3;
-const snowmanCount = 8;
-const moundCount = 60;
-
-/** Snow-capped pines, giant snowmen and snowdrifts. */
-export function snowProps(placement: Placement): Group {
-  const group = new Group();
-  group.add(snowmen(placement));
-  group.add(pines(placement));
-  group.add(mounds(placement));
-  return group;
+export function createAlps(track: Track): Scenery {
+  const root = new Group();
+  const detailed = loadQuality() !== "low";
+  const shapes = new SnowShapes();
+  snowTerrain(root, shapes, track);
+  snowRoad(root, shapes, track);
+  const lift = resort(root, shapes, track, detailed);
+  shapes.build(root);
+  const time = snowfall(root, detailed);
+  return {
+    root,
+    animate(deltaSeconds) {
+      time.value += deltaSeconds;
+      lift(time.value);
+    },
+  };
 }
 
-function pines(placement: Placement): Group {
-  const { random } = placement;
-  const group = new Group();
-  const trunks = new InstancedMesh(new CylinderGeometry(0.35, 0.5, 2.4, 7), new MeshStandardMaterial({ color: "#6b4a2f" }), pineCount);
-  const tiers = new InstancedMesh(new ConeGeometry(2.4, 3.2, 9), new MeshStandardMaterial({ roughness: 0.9 }), pineCount * tiersPerPine);
-  // Same slope as a tier and raised slightly above its tip, so it covers only the top of the tier.
-  const caps = new InstancedMesh(
-    new ConeGeometry(1.16, 1.55, 9),
-    new MeshStandardMaterial({ color: "#f7fbff", roughness: 0.8 }),
-    pineCount * tiersPerPine,
-  );
-  const greens = ["#1f5f3a", "#25704a", "#1a5233", "#2d6e4e"].map((hex) => new Color(hex));
-
-  for (let pine = 0; pine < pineCount; pine++) {
-    const spot = placement.freeSpot(4);
-    const size = 0.9 + random() * 1.25;
-    const yaw = random() * Math.PI * 2;
-    trunks.setMatrixAt(pine, poseMatrix({ position: [spot.x, 1.2 * size, spot.z], scale: size }));
-
-    for (let tier = 0; tier < tiersPerPine; tier++) {
-      const tierScale = size * (1 - tier * 0.22);
-      const centreY = size * (3.4 + tier * 1.9);
-      const index = pine * tiersPerPine + tier;
-      tiers.setMatrixAt(
-        index,
-        poseMatrix({
-          position: [spot.x, centreY, spot.z],
-          rotation: [0, yaw, 0],
-          scale: tierScale,
-        }),
-      );
-      tiers.setColorAt(index, greens[pine % greens.length] ?? new Color());
-      caps.setMatrixAt(
-        index,
-        poseMatrix({
-          position: [spot.x, centreY + 0.925 * tierScale, spot.z],
-          rotation: [0, yaw, 0],
-          scale: tierScale,
-        }),
-      );
+function snowfall(root: Group, detailed: boolean) {
+  const time = { value: 0 };
+  const random = seededRandom(42);
+  const points = new Float32Array((detailed ? 1600 : 700) * 3).map(() => random());
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { time },
+    vertexShader: `
+    uniform float time;
+    varying float opacity;
+    void main() {
+      vec3 drift=vec3(time*0.85+sin(time+position.y*6.28),-time*(0.9+position.x*1.7), time*0.27);
+      vec3 range=vec3(57.,20.,57.);
+      vec3 p=mod(position*range+drift-cameraPosition+range*0.5,range)-range*0.5+cameraPosition;
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);
+      float distanceToEye=length(cameraPosition-p);
+      gl_PointSize=clamp(44.0/distanceToEye,1.0,5.0);
+      opacity=(1.0-smoothstep(14.0,28.0,distanceToEye))*smoothstep(0.5,3.8,distanceToEye);
+      if (p.y<0.0 || (p.x>30.0 && p.x<108. && p.z>16. && p.z<110.))opacity=0.0;
     }
-  }
-
-  for (const mesh of [trunks, tiers, caps]) {
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-
-  return group;
-}
-
-/** Three stacked balls with coal eyes and buttons, a carrot nose and a top hat. */
-function snowmen(placement: Placement): Group {
-  const { random } = placement;
-  const group = new Group();
-  const ballsPerSnowman = 7;
-  const balls = new InstancedMesh(
-    new SphereGeometry(1, 18, 12),
-    new MeshStandardMaterial({ roughness: 0.85 }),
-    snowmanCount * ballsPerSnowman,
-  );
-  const noses = new InstancedMesh(
-    new ConeGeometry(0.1, 0.6, 8).rotateX(Math.PI / 2),
-    new MeshStandardMaterial({ color: "#f77f00" }),
-    snowmanCount,
-  );
-  const hats = new InstancedMesh(new CylinderGeometry(1, 1, 1, 14), new MeshStandardMaterial({ color: "#1c1c22" }), snowmanCount * 2);
-  const snow = new Color("#f7fbff");
-  const coal = new Color("#1c1c22");
-  const ballParts: { color: Color; position: Triple; scale: number }[] = [
-    { color: snow, position: [0, 1, 0], scale: 1.05 },
-    { color: snow, position: [0, 2.45, 0], scale: 0.75 },
-    { color: snow, position: [0, 3.55, 0], scale: 0.52 },
-    { color: coal, position: [-0.2, 3.72, 0.44], scale: 0.07 },
-    { color: coal, position: [0.2, 3.72, 0.44], scale: 0.07 },
-    { color: coal, position: [0, 2.65, 0.72], scale: 0.08 },
-    { color: coal, position: [0, 2.3, 0.74], scale: 0.08 },
-  ];
-  const body = new Matrix4();
-  const part = new Matrix4();
-
-  for (let snowman = 0; snowman < snowmanCount; snowman++) {
-    const spot = placement.freeSpot(14);
-    poseMatrix(
-      {
-        position: [spot.x, 0, spot.z],
-        rotation: [0, random() * Math.PI * 2, 0],
-        scale: 2.5 + random() * 2,
-      },
-      body,
-    );
-
-    ballParts.forEach((ball, index) => {
-      const instance = snowman * ballsPerSnowman + index;
-      balls.setMatrixAt(instance, part.multiplyMatrices(body, poseMatrix({ position: ball.position, scale: ball.scale })));
-      balls.setColorAt(instance, ball.color);
-    });
-
-    noses.setMatrixAt(snowman, part.multiplyMatrices(body, poseMatrix({ position: [0, 3.55, 0.75] })));
-    hats.setMatrixAt(snowman * 2, part.multiplyMatrices(body, poseMatrix({ position: [0, 3.98, 0], scale: [0.62, 0.06, 0.62] })));
-    hats.setMatrixAt(snowman * 2 + 1, part.multiplyMatrices(body, poseMatrix({ position: [0, 4.3, 0], scale: [0.38, 0.62, 0.38] })));
-    placement.reserve(spot.x, spot.z, 5);
-  }
-
-  for (const mesh of [balls, noses, hats]) {
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-
-  return group;
-}
-
-/** Low, half-buried drifts that break up the flat snowfield. */
-function mounds(placement: Placement): InstancedMesh {
-  const { random } = placement;
-  const drifts = new InstancedMesh(
-    new SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    new MeshStandardMaterial({ color: "#eef3f9", roughness: 0.95 }),
-    moundCount,
-  );
-
-  for (let index = 0; index < moundCount; index++) {
-    const spot = placement.freeSpot(3);
-    const width = 3 + random() * 6;
-    drifts.setMatrixAt(
-      index,
-      poseMatrix({
-        position: [spot.x, 0, spot.z],
-        rotation: [0, random() * Math.PI, 0],
-        scale: [width, 0.8 + random() * 1.4, width * (0.5 + random() * 0.4)],
-      }),
-    );
-  }
-
-  drifts.receiveShadow = true;
-  return drifts;
+   `,
+    fragmentShader: `
+    varying float opacity;
+    void main(){
+      gl_FragColor=vec4(1.,1.,1.,opacity*(1.0-smoothstep(0.22,0.5,length(gl_PointCoord-0.5))));
+    }
+   `,
+  });
+  const flakes = new Points(geometry, material);
+  flakes.frustumCulled = false;
+  root.add(flakes);
+  return time;
 }

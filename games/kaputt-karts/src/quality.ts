@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from "./storage";
 export type Quality = "low" | "medium" | "high";
 
 export const qualityLevels: readonly Quality[] = ["low", "medium", "high"];
@@ -24,12 +25,12 @@ const highEndCores = 8;
 
 /** The player's saved choice, or a guess from the device when they never picked one. */
 export function loadQuality(): Quality {
-  const saved = localStorage.getItem(storageKey);
+  const saved = readSetting(storageKey);
   return qualityLevels.find((level) => level === saved) ?? detectQuality();
 }
 
 export function saveQuality(quality: Quality): void {
-  localStorage.setItem(storageKey, quality);
+  writeSetting(storageKey, quality);
 }
 
 function detectQuality(): Quality {

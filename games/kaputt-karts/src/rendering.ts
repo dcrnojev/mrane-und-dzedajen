@@ -7,6 +7,7 @@ import type { Stage } from "#shared/engine/stage";
 import { qualitySettings, saveQuality, type Quality, type QualitySettings } from "./quality";
 
 export interface Rendering {
+  dispose(): void;
   getQuality(): Quality;
   render(): void;
   setQuality(quality: Quality): void;
@@ -89,6 +90,7 @@ export function createRendering(stage: Stage, sun: DirectionalLight, initialQual
   }
 
   return {
+    dispose: () => applyQuality(qualitySettings.low),
     getQuality: () => quality,
     render() {
       if (composer) composer.render();

@@ -34,7 +34,7 @@ const hemisphereIntensity = 1;
 const environmentIntensity = 0.6;
 
 /** Fills the scene's background, fog, ambient light and reflections from one set of sky colours. */
-export function createSky(scene: Scene, renderer: WebGLRenderer, colors: SkyColors, fog: SkyFog, sunPosition: Vector3): void {
+export function createSky(scene: Scene, renderer: WebGLRenderer, colors: SkyColors, fog: SkyFog, sunPosition: Vector3) {
   const sunDirection = sunPosition.clone().normalize();
   const domeGeometry = new SphereGeometry(1, 32, 16);
 
@@ -48,10 +48,12 @@ export function createSky(scene: Scene, renderer: WebGLRenderer, colors: SkyColo
   const reflectedSkyMaterial = skyMaterial({ ...colors, cloudScale: 0 }, colors.ground, sunDirection);
   const reflectedSky = new Scene().add(new Mesh(domeGeometry, reflectedSkyMaterial));
   const environmentGenerator = new PMREMGenerator(renderer);
-  scene.environment = environmentGenerator.fromScene(reflectedSky).texture;
+  const target = environmentGenerator.fromScene(reflectedSky);
+  scene.environment = target.texture;
   scene.environmentIntensity = environmentIntensity;
   reflectedSkyMaterial.dispose();
   environmentGenerator.dispose();
+  return target;
 }
 
 function skyMaterial(colors: SkyColors, belowHorizon: ColorRepresentation, sunDirection: Vector3): ShaderMaterial {

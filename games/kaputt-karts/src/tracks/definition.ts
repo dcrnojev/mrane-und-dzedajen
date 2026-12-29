@@ -1,8 +1,9 @@
-export type HazardKind = "beach-balls" | "penguins";
+export type HazardKind = "beach-balls" | "penguins" | "ducks";
 
 export const hazardLabels: Record<HazardKind, string> = {
   "beach-balls": "Rolling beach balls",
-  penguins: "Sliding penguins",
+  penguins: "Penguins & snowballs",
+  ducks: "Duck crossing",
 };
 
 /** Which set of trackside props `scenery.ts` plants around the track. */

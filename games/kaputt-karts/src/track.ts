@@ -12,6 +12,7 @@ import {
   Vector3,
   type CanvasTexture,
 } from "three";
+import { buildCut, shortcutMesh } from "./shortcut";
 import { canvasTexture } from "./canvasTexture";
 import type { GridSlot } from "./kart";
 import { poseMatrix } from "./poseMatrix";
@@ -47,6 +48,8 @@ export interface BoostPad {
 }
 
 export interface Track {
+  cut: ReturnType<typeof buildCut>;
+  mirror: boolean;
   boostPads: BoostPad[];
   hazardIndexes: number[];
   itemRowIndexes: number[];
@@ -58,7 +61,7 @@ export interface Track {
   theme: TrackTheme;
 }
 
-export function buildTrack(definition: TrackDefinition): Track {
+export function buildTrack(definition: TrackDefinition, mirror = false): Track {
   const curve = new CatmullRomCurve3(
     definition.controlPoints.map(([x, z]) => new Vector3(x, 0, z)),
     true,
@@ -79,6 +82,8 @@ export function buildTrack(definition: TrackDefinition): Track {
   const toIndex = (fraction: number) => Math.round(fraction * sampleCount) % sampleCount;
 
   return {
+    mirror,
+    cut: buildCut(samples, definition.theme.props),
     boostPads: definition.boostPadSpots.map((spot) => ({
       index: toIndex(spot.at),
       lateral: spot.lateral,
@@ -153,7 +158,7 @@ export function createTrackMeshes(track: Track, grid: readonly GridSlot[]): Trac
     road.receiveShadow = true;
     group.add(road);
   }
-  group.add(startLine(track), gridBoxes(track, grid));
+  group.add(shortcutMesh(track), startLine(track), gridBoxes(track, grid));
 
   const boostTexture = arrowTexture();
   const boostMaterial = new MeshStandardMaterial({

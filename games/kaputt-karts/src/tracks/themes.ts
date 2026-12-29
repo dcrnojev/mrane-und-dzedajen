@@ -9,7 +9,7 @@ export const meadowTheme: TrackTheme = {
     base: "#7cb352",
     specks: ["#8cc45c", "#6da346", "#94cc66", "#5f9a3e"],
   },
-  hazard: null,
+  hazard: "ducks",
   kerbColors: ["#ed6161", "#f9f9f9"],
   lightGroundColor: "#5a7d3a",
   name: "Sunny meadow",

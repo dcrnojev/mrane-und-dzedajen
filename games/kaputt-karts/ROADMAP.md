@@ -17,13 +17,6 @@ what's next, not what's done.
   `effects.ts`).
 - **Check the sound mix** by listening for the player's engine and drift charge cues among horns, tyre noise and nearby AI engines.
 
-## Feel and controls
-
-- **Bigger cartoon reactions**: squash, stretch and googly eyes pushed further on bumps and honks (`syncKartModel` in
-  `kart.ts`).
-- **A drift-charge cue in the HUD** as well as the coloured sparks (`driftTier` in `kart.ts`).
-- H and M pressed while paused only act after resuming (`main.ts`).
-
 ## Graphics
 
 - **Pick the look first.** The current lighting (neutral tone mapping, bloom, sky reflections) suits a polished,
@@ -35,8 +28,7 @@ what's next, not what's done.
 - **Modular Blender parts**: bodies, wheels, drivers and hats as separate `.glb` files that snap together at named
   attachment points (empties such as `hat_socket` and `wheel_front_left`). The first glTF loader belongs in `shared/`,
   since every 3D game will need it.
-- **Kart builder screen** before the race: pick body, wheels, driver, hat and colour; saved in `localStorage`. Replaces
-  the fixed `roster` entry for "You" in `main.ts`.
+- Add driver selection to the existing garage (`trackSelect.ts`).
 - **Optional part stats** (speed, acceleration, handling) feeding `topSpeedFactor` and grip, once the parts exist.
 
 ## Levels
@@ -46,11 +38,8 @@ what's next, not what's done.
 - **More themes**, each with one signature hazard: a candy factory with conveyor belts, for example.
 - **Hills**: the physics assumes flat ground apart from the ramps. Hills need a ground height lookup in `track.ts`
   that `updateKart` follows, like `groundHeightAt` does for ramps.
-- **Grand Prix**: the three tracks in a row with points, and best times per track in `localStorage`.
-- **Hazard sounds and effects**: beach balls and penguins hit silently (`hazards/` has no event callback yet).
-- **Sunburn Bay neon sunset** could light the village windows, add a turning lighthouse beam, swap the sky
+- **Sunburn Bay neon sunset** could light the village windows, swap the sky
   for a sunset gradient and darken the sea in `props/rivieraSea.ts`.
-- **Sunburn Bay harbour** below the cliffside village.
 
 ## Sound effects
 
@@ -66,12 +55,8 @@ what's next, not what's done.
 ## Later
 
 - Local split-screen for two players, then online multiplayer.
-- AI drivers that aim for item boxes and steer around Jelly blobs and hazards (`ai.ts`).
 
 ## Known shortcuts in the current build
 
-- The walls follow the tyre stacks or the stonework on Sunburn Bay. Single tyres don't collide.
 - Shadows only cover about 45 units around the player.
-- Nothing has been measured on a weak laptop or phone yet.
-- `trackSelect.ts` repeats the small `element()` helper from `hud.ts`, and `items.ts` builds its canvas texture by
-  hand instead of using `canvasTexture()`.
+- Retest a full Grand Prix on the affected Android phone at Low and its saved quality. Compare loading, memory and frame times over repeated cups.

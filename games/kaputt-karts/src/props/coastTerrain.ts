@@ -15,6 +15,7 @@ import {
 import { ImprovedNoise } from "three/addons/math/ImprovedNoise.js";
 import { canvasTexture, paintSpeckledSurface } from "../canvasTexture";
 import { poseMatrix } from "../poseMatrix";
+import { loadQuality } from "../quality";
 import { seededRandom } from "../seededRandom";
 import { sampleAt, type Track } from "../track";
 import { nearVilla, villas } from "./rivieraLayout";
@@ -25,15 +26,15 @@ export interface Island {
   inland(x: number, z: number): number;
 }
 
-const cell = 1.5;
-const columns = 320;
-const rows = 190;
 const west = -252;
 const north = -36;
 const smooth = MathUtils.smoothstep;
 
 /** Track normals point inland. A signed distance field lets each section of cliff follow its own bend. */
 export function createIsland(track: Track): Island {
+  const cell = loadQuality() === "low" ? 2 : 1.5;
+  const columns = 480 / cell;
+  const rows = Math.ceil(285 / cell);
   const root = new Group();
   const geometry = new PlaneGeometry(columns * cell, rows * cell, columns, rows);
   geometry.rotateX(-Math.PI / 2);
@@ -89,7 +90,7 @@ export function createIsland(track: Track): Island {
     }
     // Keep the fill below the road, including the triangles spanning the edge of the wall.
     const shore = -0.16 - (11 + folds * 4) * smooth(-d, 12.5, 19);
-    position.setY(i, MathUtils.lerp(shore, land, smooth(d, 13.7, 16.4)));
+    position.setY(i, track.cut.contains({ x, z }, 4) ? -0.1 : MathUtils.lerp(shore, land, smooth(d, 13.7, 16.4)));
   }
 
   geometry.computeVertexNormals();
@@ -160,7 +161,7 @@ function outcrops(track: Track): InstancedMesh {
       if (!sea && Math.sin(i * 0.17) + Math.cos(i * 0.073) < -0.2) continue;
       const offset = sea ? -15 - random() * 2 : 19 + random() * 3;
       const { x, z } = p.copy(point).addScaledVector(right, offset);
-      if (Math.hypot(x - 14, z - 44) < 14 || (!sea && nearVilla(x, z, 10))) continue;
+      if (track.cut.contains({ x, z }, 7) || Math.hypot(x - 14, z - 44) < 14 || (!sea && nearVilla(x, z, 10))) continue;
       const height = sea ? 2 + random() * 3.9 : 6 + random() * 5;
       const y = sea ? -6.6 : 4;
       rocks.setMatrixAt(

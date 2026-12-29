@@ -15,6 +15,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import type { Outfit } from "./progress";
 import { canvasTexture } from "./canvasTexture";
 import roadsterUrl from "../assets/roadster.glb";
 
@@ -108,7 +109,7 @@ function contactShadow() {
   return contact;
 }
 
-export function buildKartModel(template: Group, color: string, hat: HatStyle): KartModel {
+export function buildKartModel(template: Group, color: string, hat: HatStyle, outfit?: Outfit): KartModel {
   const frame = template.clone();
   const root = new Group().add(frame);
   function part(name: string): Object3D {
@@ -136,6 +137,42 @@ export function buildKartModel(template: Group, color: string, hat: HatStyle): K
 
   const wheels = ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"].map(part);
   for (const wheel of wheels) wheel.rotation.order = "YXZ";
+  if (outfit) {
+    const accent = new MeshStandardMaterial({ color, metalness: 0.22, roughness: 0.36 });
+    const trim = new MeshStandardMaterial({ color: "#16243b", metalness: 0.4, roughness: 0.32 });
+    if (outfit.body === "Aero") {
+      for (const side of [-1, 1]) addPart(frame, new BoxGeometry(0.1, 0.63, 0.24), trim, 0.71 * side, 1.27, -1.23);
+      addPart(frame, new BoxGeometry(2.6, 0.14, 0.56), accent, 0, 1.61, -1.28).rotation.x = 0.12;
+      for (const side of [-1, 1]) addPart(frame, new BoxGeometry(0.09, 0.4, 0.65), trim, 1.27 * side, 1.62, -1.28);
+    } else if (outfit.body === "Rally") {
+      for (const side of [-1, 1]) {
+        addPart(frame, new BoxGeometry(0.16, 0.19, 2.45), trim, side * 0.93, 0.53, 0);
+        addPart(
+          frame,
+          new BoxGeometry(0.32, 0.23, 0.17),
+          new MeshStandardMaterial({ color: "#fff9ce", emissive: "#ffee66" }),
+          0.44 * side,
+          1,
+          1.47,
+        );
+      }
+      addPart(frame, new BoxGeometry(2.05, 0.21, 0.23), trim, 0, 0.49, 1.61);
+    }
+    for (const wheel of wheels) {
+      if (outfit.wheels === "Monster") wheel.scale.multiplyScalar(1.18);
+      if (outfit.wheels !== "Classic") {
+        const cap = addPart(
+          wheel,
+          new CylinderGeometry(0.29, 0.29, 0.12, 14),
+          outfit.wheels === "Sport" ? accent : trim,
+          Math.sign(wheel.position.x) * 0.24,
+          0,
+          0,
+        );
+        cap.rotation.z = Math.PI / 2;
+      }
+    }
+  }
   const pupils = ["Eye_L", "Eye_R"].map(part).map((mesh) => ({ mesh, rest: mesh.position.clone() }));
   return {
     root,

@@ -12,6 +12,7 @@ import {
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canvasTexture } from "../canvasTexture";
 import { poseMatrix, type Pose } from "../poseMatrix";
+import { loadQuality } from "../quality";
 import { seededRandom } from "../seededRandom";
 import { coastWall, sampleAt, trackHalfWidth, type Track } from "../track";
 
@@ -121,6 +122,7 @@ function sweep(track: Track, map: CanvasTexture, tileLength: number, sections: S
       // Worn tyre paths cut towards the apex, then spread back across the exit.
       const offset = racingLine ? 2.8 * Math.tanh(bend(track, index, 18) * 1.8) - 0.32 * Math.sin(u * Math.PI * 2) : 0;
       const stride = 2 * (section.length - 1);
+      const atOpening = centre >= coastWall && track.cut.contains({ x: point.x + right.x * centre, z: point.z + right.z * centre }, 2.4);
 
       for (let j = 1; j < section.length; j++) {
         const a = section[j - 1]!;
@@ -131,11 +133,15 @@ function sweep(track: Track, map: CanvasTexture, tileLength: number, sections: S
         const first = positions.length / 3;
         for (const [lateral, y, v] of [a, b]) {
           const x = lateral + (Math.abs(lateral) <= 4 ? offset : 0);
-          positions.push(point.x + right.x * x, y, point.z + right.z * x);
+          const px = point.x + right.x * x;
+          const pz = point.z + right.z * x;
+          const kerbAtJunction = centre > 0 && centre < coastWall && track.cut.contains({ x: px, z: pz }, 1.7);
+          positions.push(px, kerbAtJunction ? 0.02 : y, pz);
           normals.push((-right.x * dy) / size, dx / size, (-right.z * dy) / size);
           uvs.push(u, v);
         }
-        if (i + 1 < distance.length) {
+
+        if (i + 1 < distance.length && !atOpening) {
           const next = first + stride;
           indices.push(first, first + 1, next, next, first + 1, next + 1);
         }
@@ -170,7 +176,9 @@ function grain(context: CanvasRenderingContext2D, random: Random, strength: numb
 }
 
 function asphalt(): CanvasTexture {
-  return canvasTexture(1024, 1024, (context) => {
+  const size = loadQuality() === "low" ? 512 : 1024;
+  return canvasTexture(size, size, (context) => {
+    context.scale(size / 1024, size / 1024);
     const random = seededRandom(357);
     context.fillStyle = "#725f5a";
     context.fillRect(0, 0, 1024, 1024);
@@ -228,7 +236,9 @@ function paving(): CanvasTexture {
 }
 
 function masonry(): CanvasTexture {
-  return canvasTexture(1024, 512, (context) => {
+  const size = loadQuality() === "low" ? 512 : 1024;
+  return canvasTexture(size, size / 2, (context) => {
+    context.scale(size / 1024, size / 1024);
     const random = seededRandom(773);
     context.fillStyle = "#805748";
     context.fillRect(0, 0, 1024, 512);

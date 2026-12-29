@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, type Object3D } from "three";
 import { poseMatrix } from "../poseMatrix";
+import { loadQuality } from "../quality";
 import { seededRandom } from "../seededRandom";
 import { sampleAt, wrapIndex, type Track } from "../track";
 
@@ -50,7 +51,8 @@ function palmGeometry(): BufferGeometry {
   }
 
   // Successive scars from old fronds form overlapping collars perpendicular to the bent trunk.
-  const rings = 12;
+  const low = loadQuality() === "low";
+  const rings = low ? 9 : 12;
   const sides = 10;
   const bark = new Color("#be7740");
   const profile = [
@@ -94,7 +96,7 @@ function palmGeometry(): BufferGeometry {
       vertex(bend + dx * t * length - dz * lateral, height + t * (rise - fall * t) - drop, dz * t * length + dx * lateral, tint, light);
 
     // Let adjacent leaflets meet at the spine and fan out into individually folded tips.
-    const pairs = 14;
+    const pairs = low ? 8 : 14;
     for (let j = 0; j < pairs; j++) {
       const t = j / pairs;
       const next = (j + 1) / pairs;

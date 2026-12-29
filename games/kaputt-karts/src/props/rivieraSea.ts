@@ -36,6 +36,10 @@ const boats = [
   [25, 300, 1.28, 1],
   [-159, 265, 1.92, 0.78],
   [-295, 101, -0.5, 1.16],
+  [-94.4, -45, 0.02, 0.57],
+  [-85.2, -45, -0.08, 0.67],
+  [-66.8, -45, 0.08, 0.56],
+  [-57.6, -45, 0.12, 0.6],
 ] as const;
 
 export function rivieraSea(track: Track, library: ModelLibrary) {
@@ -49,6 +53,10 @@ export function rivieraSea(track: Track, library: ModelLibrary) {
     shore.push({ x: 119 + x * (x < 0 ? 54 : 49), z: 12 + Math.sin(angle) * 34, radius: 0 });
   }
   shore.push({ x: 72, z: 42, radius: 18 }, { x: 97, z: -19, radius: 14 });
+  for (let i = 0; i < 80; i++) {
+    const a = (i / 80) * Math.PI * 2;
+    shore.push({ x: 58 + 50 * Math.cos(a), z: 255 + 23 * Math.sin(a), radius: 0 });
+  }
   const rocks = limestone(library, shore);
   const fleet = library.instanced(
     "sailboat",
@@ -71,7 +79,7 @@ export function rivieraSea(track: Track, library: ModelLibrary) {
       const phase = time.value * 1.4 + i * 2;
       poseMatrix(
         {
-          position: [x, waterLevel + 0.08 + Math.sin(phase) * 0.09, z],
+          position: [x, waterLevel + 0.08 + Math.sin(phase) * 0.14, z + (i < 6 ? Math.sin(time.value * 0.19 + i) * 10 : 0)],
           rotation: [Math.sin(phase * 0.8) * 0.024, yaw, Math.sin(phase + 0.6) * 0.055],
           scale,
         },
@@ -160,7 +168,7 @@ function water(shore: ShorePoint[], time: { value: number }) {
         vec3 blue = mix(vec3(0.004, 0.31, 0.64), vec3(0.005, 0.116, 0.51), smoothstep(65.0, 215.0, range));
         vec3 color = mix(turquoise, blue, smoothstep(0.0, 36.0, depth));
         color *= 0.62 + 0.36 * swell + 0.40 * folds;
-        float froth = shore + 1.45 * (folds - 0.5) + 1.1 * (detail - 0.5) + 0.55 * sin(time * 1.6 + swell * 5.0);
+        float froth = 0.48*sin(time*1.52+sea.x*.43) +  shore + 1.45 * (folds - 0.5) + 1.1 * (detail - 0.5) + 0.55 * sin(time * 1.6 + swell * 5.0);
         float foam = 1.0 - smoothstep(0.7, 2.3, froth);
         foam += (1.0 - smoothstep(0.0, 0.75, abs(froth - 3.5))) * smoothstep(0.32, 0.7, swell);
         float breaks = wave(sea * vec2(0.51, 0.14) + vec2(swell * 1.6 - time * 0.37, folds * 0.24));

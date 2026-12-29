@@ -30,7 +30,7 @@ const red = "#db3226";
 const tau = Math.PI * 2;
 
 /** Bake the stonework and foliage into one draw per landmark. The library keeps repeated models instanced. */
-class Masonry {
+export class Masonry {
   private pieces: BufferGeometry[] = [];
   private leaf = new DodecahedronGeometry();
   private blossom = new IcosahedronGeometry();

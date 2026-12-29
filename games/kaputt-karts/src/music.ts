@@ -98,7 +98,7 @@ export function createMusic(context: AudioContext, destination: AudioNode, style
     if (!bar) return;
     const [root, chord, melody] = bar;
     const lastLap = phase === "final";
-    const swing = style === "meadow" && beat % 2 === 1 ? sixteenth * 0.19 : 0;
+    const swing = beat % 2 === 1 ? sixteenth * { meadow: 0.19, coast: 0.08, snow: 0 }[style] : 0;
     const at = time + swing;
     const turnaround = barNumber % 8 === 7;
 
@@ -132,6 +132,7 @@ export function createMusic(context: AudioContext, destination: AudioNode, style
     const length = Math.min(4, (rhythm[index + 1] ?? 16) - beat) * sixteenth;
     play(band.lead, at, 0.144, pitch, length);
     play(band.lead, at + sixteenth * 3, 0.032, pitch, length, right);
+    if (turnaround && index === 0) play(band.keys, at + sixteenth * 2, 0.055, root - 48, sixteenth * 3, left);
     if (lastLap) play(band.lead, at, 0.043, pitch + 12, length, left);
   }
 

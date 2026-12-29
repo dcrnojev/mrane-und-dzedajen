@@ -21,7 +21,7 @@ export const duckpondPark: TrackDefinition = {
     [-160, -30],
     [-155, 30],
   ],
-  hazardSpots: [],
+  hazardSpots: [0.167, 0.585, 0.846],
   id: "duckpond-park",
   itemRowSpots: [0.12, 0.33, 0.55, 0.88],
   name: "Duckpond Park",

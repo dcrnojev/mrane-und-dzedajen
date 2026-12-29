@@ -1,9 +1,13 @@
 import "./hud.css";
+import { formatTime } from "./progress";
+import { driftTier } from "./kart";
 import { itemLabels, starDurationSeconds, type ItemKind } from "./items";
 import type { Kart } from "./kart";
 import type { Track } from "./track";
 
 export interface HudState {
+  player: Kart;
+  status: string;
   countdown: string | null;
   item: ItemKind | null;
   lap: number;
@@ -17,7 +21,7 @@ export interface HudState {
 
 export interface Hud {
   drawMinimap(karts: Kart[]): void;
-  showResults(standings: Kart[]): void;
+  root: HTMLElement;
   update(state: HudState): void;
 }
 
@@ -44,7 +48,10 @@ export function createHud(track: Track, kartCount: number): Hud {
   const context = minimap.getContext("2d")!;
   context.scale(pixelRatio, pixelRatio);
 
-  const results = element("div", "kk-results", root);
+  const charge = element("div", "kk-charge", root);
+  const bars = [0, 1, 2].map(() => element("i", "", charge));
+  const status = element("div", "kk-status", root);
+  if (track.mirror) minimap.style.transform = "scaleX(-1)";
   document.body.appendChild(root);
 
   const xs = track.samples.map((sample) => sample.point.x);
@@ -64,16 +71,26 @@ export function createHud(track: Track, kartCount: number): Hud {
   }
   outline.closePath();
 
-  let shownFinishers = -1;
-
+  let lastMap = -Infinity;
   return {
+    root,
     drawMinimap(karts) {
+      const now = performance.now();
+      if (now - lastMap < 1000 / 30) return;
+      lastMap = now;
       context.clearRect(0, 0, minimapSize, minimapSize);
       context.lineWidth = 7;
       context.lineJoin = "round";
       context.strokeStyle = "rgb(255 255 255 / 85%)";
       context.stroke(outline);
 
+      const cut = track.cut;
+      context.beginPath();
+      context.moveTo(...toMap(cut.start.x, cut.start.z));
+      context.lineTo(...toMap(cut.end.x, cut.end.z));
+      context.strokeStyle = "#ffcb36";
+      context.lineWidth = 3;
+      context.stroke();
       context.fillStyle = "#111111";
       context.fillRect(startX - 4, startY - 4, 8, 8);
 
@@ -89,34 +106,18 @@ export function createHud(track: Track, kartCount: number): Hud {
       }
     },
 
-    showResults(standings) {
-      const finishers = standings.filter((kart) => kart.finishSeconds !== null).length;
-
-      if (finishers === shownFinishers) return;
-
-      shownFinishers = finishers;
-      results.replaceChildren();
-      element("h2", "", results).textContent = "Results";
-      const list = element("ol", "", results);
-
-      for (const kart of standings) {
-        const row = element("li", kart.isPlayer ? "kk-you" : "", list);
-        const swatch = element("span", "kk-swatch", row);
-        swatch.style.background = kart.color;
-        element("span", "kk-name", row).textContent = kart.name;
-        element("span", "kk-time", row).textContent = kart.finishSeconds === null ? "racing…" : formatTime(kart.finishSeconds);
-      }
-
-      const again = element("button", "kk-again", results);
-      again.type = "button";
-      again.textContent = "Race again";
-      again.addEventListener("click", () => location.reload());
-      results.classList.add("kk-visible");
-    },
-
     update(state) {
+      const tier = driftTier(state.player);
+      charge.hidden = state.player.driftDirection === 0;
+      bars.forEach((bar, i) => bar.classList.toggle("lit", i < tier));
+      status.textContent = state.status;
+      status.hidden = !state.status;
       lap.textContent = `Lap ${state.lap}/${state.lapCount} · ${formatTime(state.raceSeconds)}`;
-      position.innerHTML = `${state.position}<small>${ordinalSuffix(state.position)} / ${kartCount}</small>`;
+      if (kartCount === 1) position.textContent = "";
+      else if (position.dataset.place !== String(state.position)) {
+        position.dataset.place = String(state.position);
+        position.innerHTML = `${state.position}<small>${ordinalSuffix(state.position)} / ${kartCount}</small>`;
+      }
       item.textContent = state.item ? itemLabels[state.item] : "";
       item.classList.toggle("kk-visible", state.item !== null);
       star.classList.toggle("kk-visible", state.starSeconds > 0);
@@ -140,11 +141,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 
   parent?.appendChild(node);
   return node;
-}
-
-function formatTime(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${(seconds - minutes * 60).toFixed(1).padStart(4, "0")}`;
 }
 
 function ordinalSuffix(position: number): string {

@@ -15,6 +15,7 @@ export function rivieraGardens(track: Track): Group {
   for (let i = 0; i < count; i++) {
     const fraction = i / count;
     const { point, right, forward } = sampleAt(track, fraction * track.sampleCount);
+    if (track.cut.contains({ x: point.x + 13 * right.x, z: point.z + 13 * right.z }, 4)) continue;
     const yaw = Math.atan2(-right.x, -right.z);
     const bed = Math.sin(i * 0.22) + Math.sin(i * 0.073) + random() * 0.6;
     if (bed < 0.3 && fraction > 0.14) continue;

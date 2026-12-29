@@ -33,7 +33,9 @@ export function createBeachBalls(track: Track): Hazards {
   const position = new Vector3();
   const scale = new Vector3(1, 1, 1);
 
+  const obstacles = crossings.map(() => ({ x: 0, z: 0, radius: ballRadius }));
   return {
+    obstacles,
     root: balls,
 
     update(karts, elapsedSeconds) {
@@ -46,6 +48,8 @@ export function createBeachBalls(track: Track): Hazards {
           .addScaledVector(sample.right, lateral)
           .setY(ballRadius + hop);
         // Rolling sideways turns the ball around the track's forward axis, by the distance rolled over its radius.
+        obstacles[index]!.x = position.x;
+        obstacles[index]!.z = position.z;
         spin.setFromAxisAngle(sample.forward, lateral / ballRadius);
         balls.setMatrixAt(index, matrix.compose(position, spin, scale));
 

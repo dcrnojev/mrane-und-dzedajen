@@ -17,6 +17,12 @@ export function pushKartOut(kart: Kart, obstacleX: number, obstacleZ: number, ob
 
   if (distance >= reach || distance === 0) return null;
 
+  if (kart.shield) {
+    kart.shield = false;
+    kart.starSeconds = 0.65;
+    return null;
+  }
+  kart.impactStrength = 1;
   const normal = { x: dx / distance, z: dz / distance };
   kart.position.x += normal.x * (reach - distance);
   kart.position.z += normal.z * (reach - distance);
