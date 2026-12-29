@@ -278,7 +278,7 @@ stage.start((deltaSeconds) => {
     lapCount,
     muted,
     position: standings.indexOf(player) + 1,
-    prompt: waitingForStart ? (touch ? "Tap Gas to start" : "Hold W or ↑ to start") : null,
+    prompt: waitingForStart ? (touch ? "Push ↑ or tap Gas" : "Hold W or ↑ to start") : null,
     raceSeconds: player.finishSeconds ?? raceSeconds,
   });
   hud.drawMinimap(karts);

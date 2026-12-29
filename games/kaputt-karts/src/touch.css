@@ -1,6 +1,7 @@
 .kk-controls {
   --pad: clamp(0.5rem, 3vmin, 1.5rem);
   --key: clamp(3.25rem, 16vmin, 5rem);
+  --stick: clamp(7rem, 31vmin, 10.5rem);
   --gap: clamp(0.35rem, 2vmin, 0.8rem);
   position: fixed;
   inset: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom));
@@ -31,15 +32,48 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.kk-controls .kk-left-button,
-.kk-controls .kk-right-button {
+.kk-stick {
+  position: absolute;
   left: 0;
-  font-size: calc(0.55 * var(--key));
-  font-style: normal;
+  bottom: 0;
+  width: var(--stick);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 70%);
+  background: radial-gradient(circle, #2b578377, #101b46a8);
+  box-shadow: 0 3px 0 rgb(12 8 24 / 50%);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.kk-controls .kk-right-button {
-  left: calc(var(--key) + var(--gap));
+.kk-stick::before,
+.kk-stick::after {
+  content: "";
+  position: absolute;
+  border: calc(var(--stick) * 0.065) solid transparent;
+  border-bottom: calc(var(--stick) * 0.085) solid #ffffffce;
+}
+
+.kk-stick::before {
+  top: 0;
+}
+
+.kk-stick::after {
+  bottom: 0;
+  rotate: 180deg;
+}
+
+.kk-stick span {
+  width: 48%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 20%, white, #a9d8fa 60%, #649ddb);
+  border: 3px solid white;
+  box-shadow: 0 4px 10px #06183d99;
+  pointer-events: none;
 }
 
 .kk-controls .kk-gas-button {
@@ -65,6 +99,7 @@
 }
 
 .kk-controls .kk-honk-button {
+  bottom: calc(var(--stick) + var(--gap));
   left: 0;
 }
 
@@ -134,6 +169,16 @@ body:has(.kk-controls) {
 
   .kk-prompt {
     font-size: clamp(1.2rem, 5vmin, 2rem);
+  }
+
+  .kk-coast .kk-prompt {
+    top: max(19%, 4.5rem);
+  }
+
+  @media (orientation: portrait) {
+    .kk-coast .kk-prompt {
+      top: max(19%, 6.5rem + clamp(4rem, 21vmin, 8rem));
+    }
   }
 
   .kk-countdown {
